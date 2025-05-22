@@ -1,9 +1,11 @@
 #include "ImGuiLayer.hh"
 #include "Application.hh"
-#include "Object.hh"
 #include "ObjectReader.hh"
 
 #include "ImGuiFileDialog/ImGuiFileDialog.h"
+#include "Renderer/FrameBuffer.hh"
+#include "imgui_internal.h"
+#include <GL/gl.h>
 #include <imgui.h>
 #include <imgui/backends/imgui_impl_glfw.h>
 #include <imgui/backends/imgui_impl_opengl3.h>
@@ -15,6 +17,7 @@ ImGuiLayer::ImGuiLayer() {
   ImGuiIO &io = ImGui::GetIO();
   io.ConfigFlags |=
       ImGuiConfigFlags_NavEnableKeyboard; // Enable Keyboard Controls
+  io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
   // Setup Dear ImGui style
   ImGui::StyleColorsDark();
@@ -24,16 +27,46 @@ ImGuiLayer::ImGuiLayer() {
   ImGui_ImplOpenGL3_Init("#version 410");
 }
 
+void ImGuiLayer::OnAttach() {
+  auto window = Application::getInstance()->getWindow();
+
+  m_Shader = new Shader("assets/shader.vs", "assets/shader.fs");
+  m_Shader->Use();
+
+  fbo_ = new FrameBuffer(window->getWidth(), window->getHeight());
+}
+
 char buf[1000] = {0};
 void ImGuiLayer::OnUpdate() {
   ImGui_ImplOpenGL3_NewFrame();
   ImGui_ImplGlfw_NewFrame();
   ImGui::NewFrame();
 
-  auto scene = Application::getInstance()->getWindow()->getScene();
+  auto window = Application::getInstance()->getWindow();
+  auto scene = window->getScene();
 
   auto objects =
       Application::getInstance()->getWindow()->getScene()->getObjects();
+
+  ImGuiViewport *viewport = ImGui::GetMainViewport();
+  ImGui::SetNextWindowPos(viewport->Pos);
+  ImGui::SetNextWindowSize(viewport->Size);
+  ImGui::SetNextWindowViewport(viewport->ID);
+
+  ImGui::Begin("Docking", nullptr,
+               ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoTitleBar |
+                   ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize |
+                   ImGuiWindowFlags_NoMove |
+                   ImGuiWindowFlags_NoBringToFrontOnFocus |
+                   ImGuiWindowFlags_NoNavFocus);
+
+  ImGuiID dockspace_id = ImGui::GetID("DockSpace");
+  ImGui::DockSpace(dockspace_id, ImVec2(0.0f, 0.0f),
+                   ImGuiDockNodeFlags_PassthruCentralNode);
+
+  ImGui::End();
+
+  ImGui::Begin("Hierarchy");
 
   static size_t object_current = 0;
   if (ImGui::Button("Add Object from File")) {
@@ -90,6 +123,34 @@ void ImGuiLayer::OnUpdate() {
       }
     }
   }
+
+  ImGui::End();
+
+  fbo_->Bind();
+
+  glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
+  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+  m_Shader->Use();
+
+  for (auto obj : scene->getObjects()) {
+    obj->InitObject(m_Shader);
+    obj->UpdateObject();
+    obj->BindObject();
+
+    glDrawArrays(GL_TRIANGLES, 0, obj->getVertices().size());
+  }
+
+  fbo_->Resize(window->getWidth(), window->getHeight());
+
+  fbo_->Unbind();
+
+  ImGui::Begin("Scene");
+
+  ImGui::Image((ImTextureID)fbo_->GetTextureID(), ImGui::GetWindowSize(),
+               ImVec2(0, 1), ImVec2(1, 0));
+
+  ImGui::End();
 
   ImGui::ShowDemoWindow(&show_demo_window);
 
