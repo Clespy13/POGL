@@ -1,0 +1,31 @@
+#include "Application.hh"
+
+Application *Application::s_Instance = nullptr;
+
+Application::Application() {
+  s_Instance = this;
+
+  m_Window = new Window();
+  m_Window->CreateWindow(640, 480, "Game");
+}
+
+Application::~Application() {}
+
+void Application::Run() {
+  while (m_Running) {
+    for (Layer *layer : m_LayerStack)
+      layer->OnUpdate();
+
+    m_Window->OnUpdate();
+  }
+}
+
+void Application::PushLayer(Layer *layer) {
+  m_LayerStack.PushLayer(layer);
+  layer->OnAttach();
+}
+
+void Application::PopLayer(Layer *layer) {
+  layer->OnDetach();
+  m_LayerStack.PopLayer(layer);
+}
