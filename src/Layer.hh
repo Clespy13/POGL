@@ -2,12 +2,13 @@
 
 class Layer {
 public:
-  Layer(){};
+  Layer() {};
   virtual ~Layer() = default;
 
-  virtual void OnAttach(){};
-  virtual void OnUpdate(){};
-  virtual void OnDetach(){};
+  virtual void OnAttach() {};
+  virtual void OnUpdate() {};
+  virtual void OnImGuiRender() {};
+  virtual void OnDetach() {};
 
 private:
 };

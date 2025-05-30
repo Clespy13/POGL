@@ -12,6 +12,7 @@ public:
   void OnUpdate();
 
   static void WindowSizeCallback(GLFWwindow *window, int width, int height);
+  static void CursorPosCallback(GLFWwindow *window, double xPos, double yPos);
 
   inline GLFWwindow *getNativeWindow() { return m_Window; }
   inline Scene *getScene() { return m_Scene; }
@@ -20,6 +21,8 @@ public:
   static inline float getHeight() { return height_; }
 
   ~Window();
+
+  static bool isInScene;
 
 private:
   GLFWwindow *m_Window;

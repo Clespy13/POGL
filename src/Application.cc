@@ -1,4 +1,5 @@
 #include "Application.hh"
+#include "ImGuiLayer.hh"
 
 Application *Application::s_Instance = nullptr;
 
@@ -18,6 +19,11 @@ void Application::Run() {
 
     for (Layer *layer : m_LayerStack)
       layer->OnUpdate();
+
+    ImGuiLayer::Begin();
+    for (Layer *layer : m_LayerStack)
+      layer->OnImGuiRender();
+    ImGuiLayer::End();
 
     m_Window->OnUpdate();
   }

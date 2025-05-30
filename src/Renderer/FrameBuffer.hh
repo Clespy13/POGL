@@ -2,26 +2,37 @@
 
 #include <GLFW/glfw3.h>
 #include <glad/glad.h>
+#include <glm/glm.hpp>
+
+struct FrameBufferSpecifications {
+  unsigned int Width, Height;
+  unsigned int Samples = 1;
+};
 
 class FrameBuffer {
 public:
-  FrameBuffer(unsigned int width, unsigned int height);
+  FrameBuffer(const FrameBufferSpecifications &specs);
   ~FrameBuffer();
 
   void Bind() const;
   void Unbind() const;
 
-  void Resize(unsigned int newWidth, unsigned int newHeight);
+  void Create();
+  void Resize(unsigned int width, unsigned int height);
 
-  GLuint GetTextureID() const { return colorTexture_; }
-  GLuint GetFBO() const { return fbo_; }
+  GLuint GetColorTextureID() const { return colorTexture_; }
+  GLuint GetDepthTextureID() const { return depthTexture_; }
+  GLuint GetID() const { return id_; }
+
+  unsigned int GetWidth() { return width_; }
+  unsigned int GetHeight() { return height_; }
 
 private:
-  GLuint fbo_;
+  FrameBufferSpecifications specs_;
+  GLuint id_;
   GLuint colorTexture_;
-  GLuint rbo_;
+  GLuint depthTexture_;
   unsigned int width_, height_;
 
-  void Init();
   void Cleanup();
 };

@@ -6,6 +6,7 @@
 
 float Window::width_ = 0.;
 float Window::height_ = 0.;
+bool Window::isInScene = false;
 
 Window::Window() {
   if (!glfwInit())
@@ -32,7 +33,15 @@ void KeyCallback(GLFWwindow *window, int key, int scancode, int action,
 void Window::WindowSizeCallback(GLFWwindow *window, int width, int height) {
   width_ = width;
   height_ = height;
+
   glViewport(0, 0, width, height);
+}
+
+void Window::CursorPosCallback(GLFWwindow *window, double xPos, double yPos) {
+  if (!isInScene)
+    return;
+  Scene *scene = Application::getInstance()->getWindow()->getScene();
+  // scene->getMainCamera()->UpdateCamera(xPos, yPos);
 }
 
 void Window::CreateWindow(int width, int height, std::string title) {
@@ -49,7 +58,8 @@ void Window::CreateWindow(int width, int height, std::string title) {
     exit(-1);
 
   glfwSetKeyCallback(m_Window, KeyCallback);
-  glfwSetFramebufferSizeCallback(m_Window, Window::WindowSizeCallback);
+  glfwSetFramebufferSizeCallback(m_Window, WindowSizeCallback);
+  glfwSetCursorPosCallback(m_Window, CursorPosCallback);
 
   glViewport(0, 0, width, height);
 

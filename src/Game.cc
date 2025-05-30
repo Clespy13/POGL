@@ -30,7 +30,7 @@ void Game::OnUpdate() {
   m_Texture->Bind(GL_TEXTURE0);
   m_Shader->Use();
 
-  for (auto obj : scene->getObjects()) {
+  for (auto [obj, isSelected] : scene->getObjects()) {
     obj->InitObject(m_Shader);
     obj->UpdateObject();
     obj->BindObject();
