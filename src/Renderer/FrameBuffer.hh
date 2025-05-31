@@ -19,6 +19,7 @@ public:
 
   void Create();
   void Resize(unsigned int width, unsigned int height);
+  int ReadPixel(int textureIndex, int x, int y);
 
   GLuint GetColorTextureID() const { return colorTexture_; }
   GLuint GetDepthTextureID() const { return depthTexture_; }
@@ -31,6 +32,7 @@ private:
   FrameBufferSpecifications specs_;
   GLuint id_;
   GLuint colorTexture_;
+  GLuint intTexture_;
   GLuint depthTexture_;
   unsigned int width_, height_;
 

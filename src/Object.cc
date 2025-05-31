@@ -1,5 +1,6 @@
 #include "Object.hh"
 #include "Application.hh"
+#include "ImGuiLayer.hh"
 #include "Renderer/Shader.hh"
 #include "Renderer/VertexBuffer.hh"
 #include "Window.hh"
@@ -38,15 +39,12 @@ bool Object::InitObject(Shader *shader) {
                         (void *)offsetof(Vertex, position));
   glEnableVertexAttribArray(attribLoc);
 
-  UpdateObject();
-
   vao_->Unbind();
   isInit_ = true;
   return isInit_;
 }
 
-void Object::UpdateObject() {
-  Scene *scene = Application::getInstance()->getWindow()->getScene();
+void Object::UpdateObject(ImGuiLayer *scene) {
   Camera *mainCamera = scene->getMainCamera();
 
   shader_->Use();

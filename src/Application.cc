@@ -7,7 +7,7 @@ Application::Application() {
   s_Instance = this;
 
   m_Window = new Window();
-  m_Window->CreateWindow(640, 480, "Game");
+  m_Window->CreateWindow(1920, 1080, "Game");
 }
 
 Application::~Application() {}

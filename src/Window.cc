@@ -40,7 +40,7 @@ void Window::WindowSizeCallback(GLFWwindow *window, int width, int height) {
 void Window::CursorPosCallback(GLFWwindow *window, double xPos, double yPos) {
   if (!isInScene)
     return;
-  Scene *scene = Application::getInstance()->getWindow()->getScene();
+  // auto *scene = Application::getInstance()->getWindow()->getScene();
   // scene->getMainCamera()->UpdateCamera(xPos, yPos);
 }
 

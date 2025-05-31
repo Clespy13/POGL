@@ -7,13 +7,15 @@
 #include <string>
 #include <vector>
 
+struct ImGuiLayer;
+
 class Object {
 public:
   Object(std::string name, std::vector<Vertex> vertices);
 
   bool InitObject(Shader *shader);
   void BindObject();
-  void UpdateObject();
+  void UpdateObject(ImGuiLayer *scene);
 
   inline std::string getName() { return name_; }
   inline std::vector<Vertex> getVertices() { return vertices_; }

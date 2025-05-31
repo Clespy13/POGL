@@ -1,5 +1,6 @@
 #pragma once
 
+#include "ImGuiLayer.hh"
 #include "Renderer/Scene.hh"
 #include <GLFW/glfw3.h>
 #include <string>
@@ -15,7 +16,6 @@ public:
   static void CursorPosCallback(GLFWwindow *window, double xPos, double yPos);
 
   inline GLFWwindow *getNativeWindow() { return m_Window; }
-  inline Scene *getScene() { return m_Scene; }
 
   static inline float getWidth() { return width_; }
   static inline float getHeight() { return height_; }
@@ -26,7 +26,6 @@ public:
 
 private:
   GLFWwindow *m_Window;
-  Scene *m_Scene = new Scene();
 
   static float width_;
   static float height_;

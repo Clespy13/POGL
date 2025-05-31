@@ -24,19 +24,19 @@ void Game::OnUpdate() {
   // glDisable(GL_CULL_FACE);
   // glPolygonMode(GL_FRONT_AND_BACK, GL_LINE);
 
-  auto app = Application::getInstance();
-  auto scene = app->getWindow()->getScene();
+  // auto app = Application::getInstance();
+  // auto scene = app->getWindow()->getScene();
 
-  m_Texture->Bind(GL_TEXTURE0);
-  m_Shader->Use();
+  // m_Texture->Bind(GL_TEXTURE0);
+  // m_Shader->Use();
 
-  for (auto [obj, isSelected] : scene->getObjects()) {
-    obj->InitObject(m_Shader);
-    obj->UpdateObject();
-    obj->BindObject();
+  // for (auto [obj, isSelected] : scene->getObjects()) {
+  //   obj->InitObject(m_Shader);
+  //   obj->UpdateObject();
+  //   obj->BindObject();
 
-    glDrawArrays(GL_TRIANGLES, 0, obj->getVertices().size());
-  }
+  //   glDrawArrays(GL_TRIANGLES, 0, obj->getVertices().size());
+  // }
 }
 
 void Game::OnDetach() {}

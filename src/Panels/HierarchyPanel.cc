@@ -4,13 +4,16 @@
 #include <glm/gtc/type_ptr.hpp>
 #include <imgui.h>
 
-#include "Application.hh"
+#include "ImGuiLayer.hh"
 #include "ObjectReader.hh"
 
+HierarchyPanel::HierarchyPanel(ImGuiLayer *scene) : scene_(scene) {}
+
 void HierarchyPanel::OnImGuiRender() {
-  auto window = Application::getInstance()->getWindow();
-  auto scene = window->getScene();
-  auto objects = scene->getObjects();
+  // auto window = Application::getInstance()->getWindow();
+  // auto scene = window->getScene();
+  // auto objects = scene->getObjects();
+  auto objects = scene_->getObjects();
 
   ImGui::Begin("Hierarchy");
 
@@ -28,7 +31,7 @@ void HierarchyPanel::OnImGuiRender() {
       std::string filePathName = ImGuiFileDialog::Instance()->GetFilePathName();
       try {
         Object *object = ObjectReader::readObject(filePathName.c_str());
-        scene->addObject(object);
+        scene_->addObject(object);
       } catch (std::runtime_error &e) {
         ImGui::Text("Error: %s", e.what());
       }
@@ -68,7 +71,7 @@ void HierarchyPanel::OnImGuiRender() {
       ImGui::DragFloat3("Rotation", glm::value_ptr(obj->getRot()), 0.005f);
       ImGui::ColorEdit3("Color", glm::value_ptr(obj->getColor()));
       if (ImGui::Button("Delete Object")) {
-        scene->popObject(obj);
+        scene_->popObject(obj);
       }
     }
   }

@@ -24,18 +24,57 @@ ImGuiLayer::ImGuiLayer() {
                                true);
   ImGui_ImplOpenGL3_Init("#version 410");
 
-  Application::getInstance()->getWindow()->getScene()->Init();
+  hierarchy_ = HierarchyPanel{this};
 }
 
-void ImGuiLayer::OnUpdate() {}
+void ImGuiLayer::OnAttach() {
+  auto window = Application::getInstance()->getWindow();
+
+  shader_ = new Shader("assets/shader.vs", "assets/shader.fs");
+  shader_->Use();
+
+  FrameBufferSpecifications specs;
+  specs.Width = window->getWidth();
+  specs.Height = window->getHeight();
+  fbo_ = new FrameBuffer(specs);
+  camera_ = new Camera();
+}
+
+void ImGuiLayer::OnUpdate() {
+  fbo_->Bind();
+
+  glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
+  glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+
+  for (auto [obj, isSelected] : objects_) {
+    obj->InitObject(shader_);
+    obj->UpdateObject(this);
+
+    glDrawArrays(GL_TRIANGLES, 0, obj->getVertices().size());
+  }
+
+  auto [mx, my] = ImGui::GetMousePos();
+  mx -= viewportBounds_[0].x;
+  my -= viewportBounds_[0].y;
+
+  glm::vec2 viewportSize = viewportBounds_[1] - viewportBounds_[0];
+  my = viewportSize.y - my;
+
+  int mouseX = (int)mx;
+  int mouseY = (int)my;
+
+  // check if in window
+  if (mouseX >= 0 && mouseY >= 0 && mouseX <= viewportSize.x &&
+      mouseY <= viewportSize.y) {
+    std::cout << mouseX << ", " << mouseY << "\n";
+    int pixelData = fbo_->ReadPixel(1, mouseX, mouseY);
+    std::cout << pixelData << "\n";
+  }
+
+  fbo_->Unbind();
+}
 
 void ImGuiLayer::OnImGuiRender() {
-  auto window = Application::getInstance()->getWindow();
-  auto scene = window->getScene();
-
-  auto objects =
-      Application::getInstance()->getWindow()->getScene()->getObjects();
-
   ImGuiViewport *viewport = ImGui::GetMainViewport();
   ImGui::SetNextWindowPos(viewport->Pos);
   ImGui::SetNextWindowSize(viewport->Size);
@@ -52,79 +91,41 @@ void ImGuiLayer::OnImGuiRender() {
   ImGui::DockSpace(dockspace_id, ImVec2(0.0f, 0.0f),
                    ImGuiDockNodeFlags_PassthruCentralNode);
 
-  ImGui::End();
-
   hierarchy_.OnImGuiRender();
 
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0, 0});
   ImGui::Begin("Scene");
+  auto viewportOffset = ImGui::GetCursorPos();
 
   ImVec2 imguiViewportSize = ImGui::GetContentRegionAvail();
-  glm::vec2 viewportSize = {static_cast<int>(imguiViewportSize.x),
-                            static_cast<int>(imguiViewportSize.y)};
+  glm::vec2 viewportSize = {imguiViewportSize.x, imguiViewportSize.y};
 
   if (viewportSize_ != viewportSize && viewportSize.x > 0 &&
       viewportSize.y > 0) {
-    scene->getFBO()->Resize(viewportSize.x, viewportSize.y);
+    fbo_->Resize(viewportSize.x, viewportSize.y);
     viewportSize_ = {viewportSize.x, viewportSize.y};
 
-    scene->getMainCamera()->setViewportSize(viewportSize.x, viewportSize.y);
+    camera_->setViewportSize(viewportSize.x, viewportSize.y);
   }
 
-  auto textureID = scene->getFBO()->GetColorTextureID();
+  auto textureID = fbo_->GetColorTextureID();
   ImGui::Image((ImTextureID)textureID, ImVec2(viewportSize_.x, viewportSize_.y),
                ImVec2(0, 1), ImVec2(1, 0));
 
-  // clicking to select objects
-  // if (ImGui::IsItemHovered()) {
-  //   if (ImGui::IsMouseClicked(0)) {
-  //     ImVec2 imageSize = ImGui::GetWindowSize();
-  //     ImVec2 imagePos = ImGui::GetCursorScreenPos();
-  //     ImVec2 mousePos = ImGui::GetMousePos();
+  auto windowSize = ImGui::GetWindowSize();
+  ImVec2 minBound = ImGui::GetWindowPos();
 
-  //     glm::vec3 rayDir = scene->getMainCamera()->CalculateRayFromMouse(
-  //         mousePos, imagePos, imageSize);
+  minBound.x += viewportOffset.x;
+  minBound.y += viewportOffset.y;
 
-  //     Object *selected = nullptr;
-  //     float closest = std::numeric_limits<float>::max();
-
-  //     for (auto [obj, isSelected] : scene->getObjects()) {
-  //       glm::vec3 min = obj->GetAABBMin();
-  //       glm::vec3 max = obj->GetAABBMax();
-
-  //       float t;
-
-  //       if (RayIntersectsAABB(scene->getMainCamera()->getPos(), rayDir, min,
-  //                             max, t)) {
-  //         if (t < closest) {
-  //           closest = t;
-  //           selected = obj;
-  //         }
-  //       }
-  //     }
-
-  //     if (selected != nullptr) {
-  //       std::cout << "Object: " << selected->getName() << std::endl;
-  //     }
-  //   }
-
-  //   // if (ImGui::IsMouseDown(0)) { good but TEMP
-
-  //   //   Window::isInScene = true;
-  //   //   std::cout << "here" << std::endl;
-  //   // } else {
-  //   //   Window::isInScene = false;
-  //   // }
-  // } else {
-  //   Window::isInScene = false;
-  // }
+  ImVec2 maxBound = {minBound.x + windowSize.x, minBound.y + windowSize.y};
+  viewportBounds_[0] = {minBound.x, minBound.y};
+  viewportBounds_[1] = {maxBound.x, maxBound.y};
 
   ImGui::End();
   ImGui::PopStyleVar();
 
-  scene->Render();
-
-  ImGui::ShowDemoWindow(&show_demo_window);
+  ImGui::End();
 }
 
 ImGuiLayer::~ImGuiLayer() {
