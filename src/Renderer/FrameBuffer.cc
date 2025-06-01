@@ -64,6 +64,10 @@ void FrameBuffer::Bind() const {
   glViewport(0, 0, specs_.Width, specs_.Height);
 }
 
+void FrameBuffer::ClearAttachment(int textureIndex, int value) {
+  glClearTexImage(intTexture_, 0, GL_RED_INTEGER, GL_INT, &value);
+}
+
 void FrameBuffer::Unbind() const { glBindFramebuffer(GL_FRAMEBUFFER, 0); }
 
 void FrameBuffer::Resize(unsigned int width, unsigned int height) {

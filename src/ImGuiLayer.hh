@@ -28,6 +28,7 @@ public:
   inline Camera *getMainCamera() { return camera_; }
 
   inline std::vector<SceneObject> getObjects() { return objects_; }
+  inline Object *getHoveredObject() { return hoveredObject_; }
 
   inline void addObject(Object *obj) {
     objects_.push_back({.object = obj, .isSelected = false});
@@ -44,6 +45,7 @@ private:
   bool show_demo_window = true;
 
   HierarchyPanel hierarchy_;
+  Object *hoveredObject_ = nullptr;
 
   glm::vec2 viewportSize_ = {0, 0};
   glm::vec2 viewportBounds_[2];

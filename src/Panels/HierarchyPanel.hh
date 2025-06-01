@@ -1,6 +1,6 @@
 #pragma once
 
-struct ImGuiLayer;
+class ImGuiLayer;
 
 class HierarchyPanel {
 public:

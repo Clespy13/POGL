@@ -4,6 +4,7 @@
 #include "Renderer/Camera.hh"
 #include "Renderer/FrameBuffer.hh"
 #include <GL/gl.h>
+#include <algorithm>
 #include <imgui.h>
 #include <imgui/backends/imgui_impl_glfw.h>
 #include <imgui/backends/imgui_impl_opengl3.h>
@@ -46,6 +47,8 @@ void ImGuiLayer::OnUpdate() {
   glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
+  fbo_->ClearAttachment(1, -1);
+
   for (auto [obj, isSelected] : objects_) {
     obj->InitObject(shader_);
     obj->UpdateObject(this);
@@ -64,11 +67,18 @@ void ImGuiLayer::OnUpdate() {
   int mouseY = (int)my;
 
   // check if in window
-  if (mouseX >= 0 && mouseY >= 0 && mouseX <= viewportSize.x &&
-      mouseY <= viewportSize.y) {
-    std::cout << mouseX << ", " << mouseY << "\n";
+  if (mouseX >= 0 && mouseY >= 0 && mouseX <= (int)viewportSize.x &&
+      mouseY <= (int)viewportSize.y) {
     int pixelData = fbo_->ReadPixel(1, mouseX, mouseY);
-    std::cout << pixelData << "\n";
+    hoveredObject_ = nullptr;
+
+    if (pixelData != -1) {
+      auto find = std::find_if(objects_.begin(), objects_.end(), [&](auto obj) {
+        return obj.object->getID() == pixelData;
+      });
+      if (find != objects_.end())
+        hoveredObject_ = find->object;
+    }
   }
 
   fbo_->Unbind();
@@ -95,7 +105,14 @@ void ImGuiLayer::OnImGuiRender() {
 
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0, 0});
   ImGui::Begin("Scene");
-  auto viewportOffset = ImGui::GetCursorPos();
+
+  auto viewportMinRegion = ImGui::GetWindowContentRegionMin();
+  auto viewportMaxRegion = ImGui::GetWindowContentRegionMax();
+  auto viewportOffset = ImGui::GetWindowPos();
+  viewportBounds_[0] = {viewportMinRegion.x + viewportOffset.x,
+                        viewportMinRegion.y + viewportOffset.y};
+  viewportBounds_[1] = {viewportMaxRegion.x + viewportOffset.x,
+                        viewportMaxRegion.y + viewportOffset.y};
 
   ImVec2 imguiViewportSize = ImGui::GetContentRegionAvail();
   glm::vec2 viewportSize = {imguiViewportSize.x, imguiViewportSize.y};
@@ -111,16 +128,6 @@ void ImGuiLayer::OnImGuiRender() {
   auto textureID = fbo_->GetColorTextureID();
   ImGui::Image((ImTextureID)textureID, ImVec2(viewportSize_.x, viewportSize_.y),
                ImVec2(0, 1), ImVec2(1, 0));
-
-  auto windowSize = ImGui::GetWindowSize();
-  ImVec2 minBound = ImGui::GetWindowPos();
-
-  minBound.x += viewportOffset.x;
-  minBound.y += viewportOffset.y;
-
-  ImVec2 maxBound = {minBound.x + windowSize.x, minBound.y + windowSize.y};
-  viewportBounds_[0] = {minBound.x, minBound.y};
-  viewportBounds_[1] = {maxBound.x, maxBound.y};
 
   ImGui::End();
   ImGui::PopStyleVar();

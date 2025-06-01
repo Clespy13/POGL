@@ -5,9 +5,26 @@
 #include "Renderer/VertexBuffer.hh"
 #include "Window.hh"
 #include "glm/gtc/type_ptr.hpp"
+#include <iostream>
 
 Object::Object(std::string name, std::vector<Vertex> vertices)
-    : name_(name), vertices_(vertices) {
+    : name_(name), vertices_(vertices), objectID_(10) {
+  glm::vec3 localMin = glm::vec3(FLT_MAX);
+  glm::vec3 localMax = glm::vec3(-FLT_MAX);
+
+  for (auto vertex : vertices) {
+    const glm::vec3 &v = vertex.position;
+    localMin = glm::min(localMin, v);
+    localMax = glm::max(localMax, v);
+  }
+
+  localAABBMin_ = localMin;
+  localAABBMax_ = localMax;
+}
+
+Object::Object(std::string name, std::vector<Vertex> vertices,
+               const int &objectID)
+    : name_(name), vertices_(vertices), objectID_(objectID) {
 
   glm::vec3 localMin = glm::vec3(FLT_MAX);
   glm::vec3 localMax = glm::vec3(-FLT_MAX);
@@ -75,6 +92,9 @@ void Object::UpdateObject(ImGuiLayer *scene) {
 
   unsigned int attribLoc = glGetUniformLocation(shader_->getID(), "color");
   glUniform3fv(attribLoc, 1, glm::value_ptr(color_));
+
+  attribLoc = glGetUniformLocation(shader_->getID(), "entityID");
+  glUniform1i(attribLoc, objectID_);
 }
 
 void Object::BindObject() { vao_->Bind(); }

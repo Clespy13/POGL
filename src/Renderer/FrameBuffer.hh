@@ -19,6 +19,9 @@ public:
 
   void Create();
   void Resize(unsigned int width, unsigned int height);
+
+  void ClearAttachment(int textureIndex, int value);
+
   int ReadPixel(int textureIndex, int x, int y);
 
   GLuint GetColorTextureID() const { return colorTexture_; }

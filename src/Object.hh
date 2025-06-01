@@ -7,11 +7,12 @@
 #include <string>
 #include <vector>
 
-struct ImGuiLayer;
+class ImGuiLayer;
 
 class Object {
 public:
   Object(std::string name, std::vector<Vertex> vertices);
+  Object(std::string name, std::vector<Vertex> vertices, const int &objectID);
 
   bool InitObject(Shader *shader);
   void BindObject();
@@ -23,6 +24,7 @@ public:
   inline glm::vec3 &getPos() { return pos_; }
   inline glm::vec3 &getRot() { return rot_; }
   inline glm::vec3 &getColor() { return color_; }
+  inline int getID() const { return objectID_; }
 
   glm::vec3 GetAABBMin() const;
   glm::vec3 GetAABBMax() const;
@@ -30,6 +32,7 @@ public:
 private:
   std::string name_;
   std::vector<Vertex> vertices_ = {};
+  int objectID_ = 0;
 
   glm::vec3 color_ = {1.0f, 0, 0};
   glm::vec3 pos_ = {0, 0, 0};

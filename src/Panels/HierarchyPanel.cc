@@ -63,6 +63,11 @@ void HierarchyPanel::OnImGuiRender() {
     ImGui::TreePop();
   }
 
+  std::string name = "None";
+  if (scene_->getHoveredObject())
+    name = scene_->getHoveredObject()->getName();
+  ImGui::Text("Hovered Object: %s", name.c_str());
+
   for (size_t n = 0; n < objects.size(); n++) {
     bool is_selected = (object_current == n);
     auto obj = objects[n].object;

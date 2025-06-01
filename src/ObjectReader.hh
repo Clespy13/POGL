@@ -13,6 +13,7 @@ namespace fs = std::filesystem;
 class ObjectReader {
 private:
   static std::vector<Vertex> vertices_;
+  static int id;
 
 public:
   static Object *readObject(const fs::path &filePath);
