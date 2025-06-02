@@ -73,12 +73,17 @@ void ImGuiLayer::OnUpdate() {
     hoveredObject_ = nullptr;
 
     if (pixelData != -1) {
+      // find the id based on what pixel was read
       auto find = std::find_if(objects_.begin(), objects_.end(), [&](auto obj) {
         return obj.object->getID() == pixelData;
       });
       if (find != objects_.end())
         hoveredObject_ = find->object;
     }
+  }
+
+  if (viewportHovered_ && ImGui::IsMouseClicked(0)) {
+    hierarchy_.setSelectedObject(hoveredObject_);
   }
 
   fbo_->Unbind();
@@ -105,6 +110,7 @@ void ImGuiLayer::OnImGuiRender() {
 
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0, 0});
   ImGui::Begin("Scene");
+  viewportHovered_ = ImGui::IsWindowHovered();
 
   auto viewportMinRegion = ImGui::GetWindowContentRegionMin();
   auto viewportMaxRegion = ImGui::GetWindowContentRegionMax();

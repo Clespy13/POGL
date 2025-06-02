@@ -10,14 +10,10 @@
 HierarchyPanel::HierarchyPanel(ImGuiLayer *scene) : scene_(scene) {}
 
 void HierarchyPanel::OnImGuiRender() {
-  // auto window = Application::getInstance()->getWindow();
-  // auto scene = window->getScene();
-  // auto objects = scene->getObjects();
   auto objects = scene_->getObjects();
 
   ImGui::Begin("Hierarchy");
 
-  static size_t object_current = 0;
   if (ImGui::Button("Add Object from File")) {
     IGFD::FileDialogConfig config;
     config.path = ".";
@@ -45,7 +41,7 @@ void HierarchyPanel::OnImGuiRender() {
         ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanFullWidth;
 
     for (size_t n = 0; n < objects.size(); n++) {
-      bool is_selected = (object_current == n);
+      bool is_selected = (selectedObject_ == n);
       ImGuiTreeNodeFlags this_node_flags = node_flags |
                                            ImGuiTreeNodeFlags_Leaf |
                                            ImGuiTreeNodeFlags_NoTreePushOnOpen;
@@ -57,7 +53,7 @@ void HierarchyPanel::OnImGuiRender() {
                         objects[n].object->getName().c_str());
 
       if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen())
-        object_current = n;
+        selectedObject_ = n;
     }
 
     ImGui::TreePop();
@@ -69,11 +65,12 @@ void HierarchyPanel::OnImGuiRender() {
   ImGui::Text("Hovered Object: %s", name.c_str());
 
   for (size_t n = 0; n < objects.size(); n++) {
-    bool is_selected = (object_current == n);
+    bool is_selected = (selectedObject_ == n);
     auto obj = objects[n].object;
     if (is_selected) {
       ImGui::DragFloat3("Position", glm::value_ptr(obj->getPos()), 0.005f);
       ImGui::DragFloat3("Rotation", glm::value_ptr(obj->getRot()), 0.005f);
+      ImGui::DragFloat3("Scale", glm::value_ptr(obj->getScale()), 0.005f);
       ImGui::ColorEdit3("Color", glm::value_ptr(obj->getColor()));
       if (ImGui::Button("Delete Object")) {
         scene_->popObject(obj);

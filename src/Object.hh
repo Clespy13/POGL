@@ -23,6 +23,7 @@ public:
 
   inline glm::vec3 &getPos() { return pos_; }
   inline glm::vec3 &getRot() { return rot_; }
+  inline glm::vec3 &getScale() { return scale_; }
   inline glm::vec3 &getColor() { return color_; }
   inline int getID() const { return objectID_; }
 
@@ -37,6 +38,7 @@ private:
   glm::vec3 color_ = {1.0f, 0, 0};
   glm::vec3 pos_ = {0, 0, 0};
   glm::vec3 rot_ = {0, 0, 0};
+  glm::vec3 scale_ = {1.0f, 1.0f, 1.0f};
 
   VertexArray *vao_;
   Shader *shader_;

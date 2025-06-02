@@ -45,6 +45,7 @@ private:
   bool show_demo_window = true;
 
   HierarchyPanel hierarchy_;
+  bool viewportHovered_ = false;
   Object *hoveredObject_ = nullptr;
 
   glm::vec2 viewportSize_ = {0, 0};

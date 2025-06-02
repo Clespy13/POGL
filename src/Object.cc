@@ -69,14 +69,13 @@ void Object::UpdateObject(ImGuiLayer *scene) {
 
   modelMatrix_ = glm::mat4(1.0f);
   modelMatrix_ = glm::translate(modelMatrix_, pos_);
-  // modelMatrix_ = glm::rotate(modelMatrix_, glm::radians(-55.0f),
-  //                            glm::vec3(1.0f, 0.0f, 0.0f));
   modelMatrix_ = glm::rotate(modelMatrix_, glm::radians(90 * rot_.x),
                              glm::vec3(1.0f, 0.0f, 0.0f));
   modelMatrix_ = glm::rotate(modelMatrix_, glm::radians(90 * rot_.y),
                              glm::vec3(0.0f, 1.0f, 0.0f));
   modelMatrix_ = glm::rotate(modelMatrix_, glm::radians(90 * rot_.z),
                              glm::vec3(0.0f, 0.0f, 1.0f));
+  modelMatrix_ = glm::scale(modelMatrix_, scale_);
 
   unsigned int modelLoc = glGetUniformLocation(shader_->getID(), "model");
   glUniformMatrix4fv(modelLoc, 1, GL_FALSE, glm::value_ptr(modelMatrix_));
