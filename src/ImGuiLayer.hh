@@ -53,4 +53,8 @@ private:
 private:
   int operationType_ = -1;
   int selectedRenderMode_ = 1;
+
+  void SetupModernStyle();
+  void RenderModeButtons(ImVec2 viewportOffset, ImVec2 viewportWindowSize);
+  void StyledSeparator(const char *label = nullptr);
 };

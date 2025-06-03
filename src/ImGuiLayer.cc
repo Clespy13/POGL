@@ -27,7 +27,8 @@ ImGuiLayer::ImGuiLayer() {
   io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
   // Setup Dear ImGui style
-  ImGui::StyleColorsDark();
+  // ImGui::StyleColorsDark();
+  SetupModernStyle();
 
   ImGui_ImplGlfw_InitForOpenGL(Application::getInstance()->getNativeWindow(),
                                true);
@@ -198,44 +199,9 @@ void ImGuiLayer::OnImGuiRender() {
   }
   ImGui::End();
 
-  float buttonSize = 30.0f;
+  RenderModeButtons(viewportOffset, viewportWindowSize);
 
-  ImGui::SetNextWindowPos(
-      ImVec2(viewportOffset.x + viewportWindowSize.x - (buttonSize * 3 + 10),
-             viewportOffset.y + 10));
-
-  ImGui::SetNextWindowSize(ImVec2(buttonSize * 3 + 10, buttonSize + 10));
-  ImGui::Begin("Button Panel", nullptr,
-               ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
-                   ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
-                   ImGuiWindowFlags_NoScrollbar);
-
-  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(5, 0));
-
-  if (ImGui::Selectable("S", selectedRenderMode_ == 1, 0,
-                        ImVec2(buttonSize, buttonSize)))
-    selectedRenderMode_ = 1;
-  if (ImGui::IsItemHovered())
-    ImGui::SetTooltip("Solid Mode");
-
-  ImGui::SameLine();
-
-  if (ImGui::Selectable("W", selectedRenderMode_ == 2, 0,
-                        ImVec2(buttonSize, buttonSize)))
-    selectedRenderMode_ = 2;
-  if (ImGui::IsItemHovered())
-    ImGui::SetTooltip("Wireframe Mode");
-
-  ImGui::SameLine();
-
-  if (ImGui::Selectable("P", selectedRenderMode_ == 3, 0,
-                        ImVec2(buttonSize, buttonSize)))
-    selectedRenderMode_ = 3;
-  if (ImGui::IsItemHovered())
-    ImGui::SetTooltip("Point Mode");
-
-  ImGui::PopStyleVar(2);
-  ImGui::End();
+  ImGui::PopStyleVar();
 
   ImGui::End();
 }
@@ -269,4 +235,241 @@ void ImGuiLayer::End() {
     ImGui::RenderPlatformWindowsDefault();
     glfwMakeContextCurrent(backup_current_context);
   }
+}
+
+void ImGuiLayer::SetupModernStyle() {
+  ImGuiStyle &style = ImGui::GetStyle();
+  ImVec4 *colors = style.Colors;
+
+  // Main colors
+  const ImVec4 bg_dark = ImVec4(0.12f, 0.12f, 0.15f, 1.0f); // Dark background
+  const ImVec4 bg_medium =
+      ImVec4(0.18f, 0.18f, 0.22f, 1.0f); // Medium background
+  const ImVec4 bg_light = ImVec4(0.25f, 0.25f, 0.30f, 1.0f); // Light background
+  const ImVec4 accent_blue =
+      ImVec4(0.26f, 0.59f, 0.98f, 1.0f); // Bright blue accent
+  const ImVec4 accent_orange =
+      ImVec4(1.0f, 0.43f, 0.35f, 1.0f); // Orange accent
+  const ImVec4 text_primary = ImVec4(0.95f, 0.95f, 0.95f, 1.0f); // Primary text
+  const ImVec4 text_secondary =
+      ImVec4(0.7f, 0.7f, 0.7f, 1.0f);                          // Secondary text
+  const ImVec4 border_color = ImVec4(0.4f, 0.4f, 0.45f, 1.0f); // Border color
+  const ImVec4 hover_color = ImVec4(0.35f, 0.35f, 0.4f, 1.0f); // Hover state
+  const ImVec4 active_color = ImVec4(0.45f, 0.45f, 0.5f, 1.0f); // Active state
+
+  // Window and background colors
+  colors[ImGuiCol_WindowBg] = bg_dark;
+  colors[ImGuiCol_ChildBg] = bg_medium;
+  colors[ImGuiCol_PopupBg] = ImVec4(0.08f, 0.08f, 0.11f, 0.94f);
+  colors[ImGuiCol_Border] = border_color;
+  colors[ImGuiCol_BorderShadow] = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
+
+  // Frame backgrounds (inputs, combo boxes, etc.)
+  colors[ImGuiCol_FrameBg] = bg_medium;
+  colors[ImGuiCol_FrameBgHovered] = hover_color;
+  colors[ImGuiCol_FrameBgActive] = active_color;
+
+  // Title bar
+  colors[ImGuiCol_TitleBg] = bg_dark;
+  colors[ImGuiCol_TitleBgActive] = ImVec4(0.16f, 0.16f, 0.21f, 1.0f);
+  colors[ImGuiCol_TitleBgCollapsed] = ImVec4(0.0f, 0.0f, 0.0f, 0.51f);
+
+  // Menu bar
+  colors[ImGuiCol_MenuBarBg] = bg_medium;
+
+  // Scrollbars
+  colors[ImGuiCol_ScrollbarBg] = ImVec4(0.02f, 0.02f, 0.02f, 0.53f);
+  colors[ImGuiCol_ScrollbarGrab] = ImVec4(0.31f, 0.31f, 0.31f, 1.0f);
+  colors[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.41f, 0.41f, 0.41f, 1.0f);
+  colors[ImGuiCol_ScrollbarGrabActive] = ImVec4(0.51f, 0.51f, 0.51f, 1.0f);
+
+  // Check marks and radio buttons
+  colors[ImGuiCol_CheckMark] = accent_blue;
+
+  // Sliders
+  colors[ImGuiCol_SliderGrab] = accent_blue;
+  colors[ImGuiCol_SliderGrabActive] = ImVec4(0.36f, 0.69f, 1.0f, 1.0f);
+
+  // Buttons
+  colors[ImGuiCol_Button] = ImVec4(0.2f, 0.2f, 0.25f, 1.0f);
+  colors[ImGuiCol_ButtonHovered] = accent_blue;
+  colors[ImGuiCol_ButtonActive] = ImVec4(0.15f, 0.45f, 0.85f, 1.0f);
+
+  // Headers (collapsing headers, selectables)
+  colors[ImGuiCol_Header] = ImVec4(0.2f, 0.2f, 0.25f, 1.0f);
+  colors[ImGuiCol_HeaderHovered] = accent_blue;
+  colors[ImGuiCol_HeaderActive] = ImVec4(0.15f, 0.45f, 0.85f, 1.0f);
+
+  // Separators
+  colors[ImGuiCol_Separator] = border_color;
+  colors[ImGuiCol_SeparatorHovered] = accent_orange;
+  colors[ImGuiCol_SeparatorActive] = ImVec4(1.0f, 0.5f, 0.4f, 1.0f);
+
+  // Resize grips
+  colors[ImGuiCol_ResizeGrip] = ImVec4(0.26f, 0.59f, 0.98f, 0.20f);
+  colors[ImGuiCol_ResizeGripHovered] = ImVec4(0.26f, 0.59f, 0.98f, 0.67f);
+  colors[ImGuiCol_ResizeGripActive] = ImVec4(0.26f, 0.59f, 0.98f, 0.95f);
+
+  // Tabs
+  colors[ImGuiCol_Tab] = ImVec4(0.15f, 0.15f, 0.20f, 1.0f);
+  colors[ImGuiCol_TabHovered] = accent_blue;
+  colors[ImGuiCol_TabActive] = ImVec4(0.20f, 0.50f, 0.90f, 1.0f);
+  colors[ImGuiCol_TabUnfocused] = ImVec4(0.12f, 0.12f, 0.15f, 1.0f);
+  colors[ImGuiCol_TabUnfocusedActive] = ImVec4(0.15f, 0.35f, 0.70f, 1.0f);
+
+  // Docking
+  colors[ImGuiCol_DockingPreview] = ImVec4(0.26f, 0.59f, 0.98f, 0.70f);
+  colors[ImGuiCol_DockingEmptyBg] = ImVec4(0.20f, 0.20f, 0.20f, 1.0f);
+
+  // Plot colors
+  colors[ImGuiCol_PlotLines] = accent_blue;
+  colors[ImGuiCol_PlotLinesHovered] = accent_orange;
+  colors[ImGuiCol_PlotHistogram] = accent_orange;
+  colors[ImGuiCol_PlotHistogramHovered] = ImVec4(1.0f, 0.6f, 0.0f, 1.0f);
+
+  // Table colors
+  colors[ImGuiCol_TableHeaderBg] = ImVec4(0.19f, 0.19f, 0.20f, 1.0f);
+  colors[ImGuiCol_TableBorderStrong] = ImVec4(0.31f, 0.31f, 0.35f, 1.0f);
+  colors[ImGuiCol_TableBorderLight] = ImVec4(0.23f, 0.23f, 0.25f, 1.0f);
+  colors[ImGuiCol_TableRowBg] = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
+  colors[ImGuiCol_TableRowBgAlt] = ImVec4(1.0f, 1.0f, 1.0f, 0.06f);
+
+  // Text colors
+  colors[ImGuiCol_Text] = text_primary;
+  colors[ImGuiCol_TextDisabled] = text_secondary;
+  colors[ImGuiCol_TextSelectedBg] = ImVec4(0.26f, 0.59f, 0.98f, 0.35f);
+
+  // Drag and drop
+  colors[ImGuiCol_DragDropTarget] = ImVec4(1.0f, 1.0f, 0.0f, 0.90f);
+
+  // Navigation
+  colors[ImGuiCol_NavHighlight] = accent_blue;
+  colors[ImGuiCol_NavWindowingHighlight] = ImVec4(1.0f, 1.0f, 1.0f, 0.70f);
+  colors[ImGuiCol_NavWindowingDimBg] = ImVec4(0.80f, 0.80f, 0.80f, 0.20f);
+  colors[ImGuiCol_ModalWindowDimBg] = ImVec4(0.80f, 0.80f, 0.80f, 0.35f);
+
+  // Style properties for modern look
+  style.WindowPadding = ImVec2(12.0f, 12.0f);
+  style.WindowRounding = 8.0f;
+  style.WindowBorderSize = 1.0f;
+  style.WindowMinSize = ImVec2(32.0f, 32.0f);
+  style.WindowTitleAlign = ImVec2(0.0f, 0.5f);
+  style.WindowMenuButtonPosition = ImGuiDir_Left;
+
+  style.ChildRounding = 6.0f;
+  style.ChildBorderSize = 1.0f;
+
+  style.PopupRounding = 6.0f;
+  style.PopupBorderSize = 1.0f;
+
+  style.FramePadding = ImVec2(8.0f, 6.0f);
+  style.FrameRounding = 4.0f;
+  style.FrameBorderSize = 0.0f;
+
+  style.ItemSpacing = ImVec2(8.0f, 6.0f);
+  style.ItemInnerSpacing = ImVec2(6.0f, 4.0f);
+  style.CellPadding = ImVec2(6.0f, 4.0f);
+
+  style.IndentSpacing = 20.0f;
+  style.ColumnsMinSpacing = 6.0f;
+
+  style.ScrollbarSize = 14.0f;
+  style.ScrollbarRounding = 8.0f;
+
+  style.GrabMinSize = 12.0f;
+  style.GrabRounding = 4.0f;
+
+  style.TabRounding = 4.0f;
+  style.TabBorderSize = 0.0f;
+  // style.TabMinWidthForCloseButton = 0.0f;
+
+  style.ButtonTextAlign = ImVec2(0.5f, 0.5f);
+  style.SelectableTextAlign = ImVec2(0.0f, 0.0f);
+
+  // Anti-aliasing
+  style.AntiAliasedLines = true;
+  style.AntiAliasedLinesUseTex = true;
+  style.AntiAliasedFill = true;
+}
+
+// Enhanced button styling for the render mode buttons
+void ImGuiLayer::RenderModeButtons(ImVec2 viewportOffset,
+                                   ImVec2 viewportWindowSize) {
+  float buttonSize = 35.0f;
+  ImVec2 buttonPos =
+      ImVec2(viewportOffset.x + viewportWindowSize.x - (buttonSize * 3 + 20),
+             viewportOffset.y + 15);
+
+  ImGui::SetNextWindowPos(buttonPos);
+  ImGui::SetNextWindowSize(ImVec2(buttonSize * 3 + 20, buttonSize + 15));
+
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10, 7));
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 8.0f);
+  ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.12f, 0.12f, 0.15f, 0.95f));
+
+  ImGui::Begin("Render Mode", nullptr,
+               ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                   ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
+                   ImGuiWindowFlags_NoScrollbar |
+                   ImGuiWindowFlags_AlwaysAutoResize);
+
+  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8, 0));
+  ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6.0f);
+
+  // Solid mode button
+  ImGui::PushStyleColor(ImGuiCol_Button, selectedRenderMode_ == 1
+                                             ? ImVec4(0.26f, 0.59f, 0.98f, 1.0f)
+                                             : ImVec4(0.2f, 0.2f, 0.25f, 1.0f));
+  if (ImGui::Button("S", ImVec2(buttonSize, buttonSize))) {
+    selectedRenderMode_ = 1;
+  }
+  if (ImGui::IsItemHovered()) {
+    ImGui::SetTooltip("Solid Mode");
+  }
+  ImGui::PopStyleColor();
+
+  ImGui::SameLine();
+
+  // Wireframe mode button
+  ImGui::PushStyleColor(ImGuiCol_Button, selectedRenderMode_ == 2
+                                             ? ImVec4(0.26f, 0.59f, 0.98f, 1.0f)
+                                             : ImVec4(0.2f, 0.2f, 0.25f, 1.0f));
+  if (ImGui::Button("W", ImVec2(buttonSize, buttonSize))) {
+    selectedRenderMode_ = 2;
+  }
+  if (ImGui::IsItemHovered()) {
+    ImGui::SetTooltip("Wireframe Mode");
+  }
+  ImGui::PopStyleColor();
+
+  ImGui::SameLine();
+
+  // Point mode button
+  ImGui::PushStyleColor(ImGuiCol_Button, selectedRenderMode_ == 3
+                                             ? ImVec4(0.26f, 0.59f, 0.98f, 1.0f)
+                                             : ImVec4(0.2f, 0.2f, 0.25f, 1.0f));
+  if (ImGui::Button("P", ImVec2(buttonSize, buttonSize))) {
+    selectedRenderMode_ = 3;
+  }
+  if (ImGui::IsItemHovered()) {
+    ImGui::SetTooltip("Point Mode");
+  }
+  ImGui::PopStyleColor();
+
+  ImGui::PopStyleVar(4);
+  ImGui::PopStyleColor();
+  ImGui::End();
+}
+
+// Additional utility function for creating styled separators
+void ImGuiLayer::StyledSeparator(const char *label) {
+  if (label) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.7f, 0.7f, 0.7f, 1.0f));
+    ImGui::Text("%s", label);
+    ImGui::PopStyleColor();
+  }
+
+  ImGui::PushStyleColor(ImGuiCol_Separator, ImVec4(0.4f, 0.4f, 0.45f, 1.0f));
+  ImGui::Separator();
+  ImGui::PopStyleColor();
 }
