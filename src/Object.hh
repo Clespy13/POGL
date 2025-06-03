@@ -25,6 +25,12 @@ public:
   inline glm::vec3 &getRot() { return rot_; }
   inline glm::vec3 &getScale() { return scale_; }
   inline glm::vec3 &getColor() { return color_; }
+  inline glm::mat4 &getTransform() { return modelMatrix_; }
+
+  inline void setPos(glm::vec3 pos) { pos_ = pos; }
+  inline void setRot(glm::vec3 rot) { rot_ = rot; }
+  inline void addRot(glm::vec3 rot) { rot_ += rot; }
+  inline void setScale(glm::vec3 scale) { scale_ = scale; }
   inline int getID() const { return objectID_; }
 
   glm::vec3 GetAABBMin() const;

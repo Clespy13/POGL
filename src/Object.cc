@@ -5,6 +5,11 @@
 #include "Renderer/VertexBuffer.hh"
 #include "Window.hh"
 #include "glm/gtc/type_ptr.hpp"
+#include <glm/glm.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+
+#define GLM_ENABLE_EXPERIMENTAL
+#include <glm/gtx/quaternion.hpp>
 #include <iostream>
 
 Object::Object(std::string name, std::vector<Vertex> vertices)
@@ -69,12 +74,7 @@ void Object::UpdateObject(ImGuiLayer *scene) {
 
   modelMatrix_ = glm::mat4(1.0f);
   modelMatrix_ = glm::translate(modelMatrix_, pos_);
-  modelMatrix_ = glm::rotate(modelMatrix_, glm::radians(90 * rot_.x),
-                             glm::vec3(1.0f, 0.0f, 0.0f));
-  modelMatrix_ = glm::rotate(modelMatrix_, glm::radians(90 * rot_.y),
-                             glm::vec3(0.0f, 1.0f, 0.0f));
-  modelMatrix_ = glm::rotate(modelMatrix_, glm::radians(90 * rot_.z),
-                             glm::vec3(0.0f, 0.0f, 1.0f));
+  modelMatrix_ *= glm::toMat4(glm::quat(rot_));
   modelMatrix_ = glm::scale(modelMatrix_, scale_);
 
   unsigned int modelLoc = glGetUniformLocation(shader_->getID(), "model");

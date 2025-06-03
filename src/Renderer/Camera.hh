@@ -54,9 +54,9 @@ private:
 
 private:
   float fov_ = 45.0f;
-  float yaw_ = -90.0f;
+  float yaw_ = 0.0f;
   float pitch_ = 0.0f;
-  float aspectRatio_ = 1920 / 1080.0f;
+  float aspectRatio_ = 1.778f;
   float near_ = 0.1f;
   float far_ = 1000.0f;
   float distance_ = 10.0f;
@@ -69,8 +69,8 @@ private:
   // glm::vec3 front_ = {0, 0, -1.0f};
   // glm::vec3 up_ = {0, 1.0f, 0};
 
-  glm::mat4 projectionMatrix_;
-  glm::mat4 viewMatrix_;
+  glm::mat4 projectionMatrix_ = glm::mat4(1.0f);
+  glm::mat4 viewMatrix_ = glm::mat4(1.0f);
 
   float viewPortWidth_ = 1920;
   float viewPortHeight_ = 1080;

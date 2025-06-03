@@ -11,15 +11,17 @@ public:
 
   void OnImGuiRender();
 
-  inline size_t getSelectedObject() { return selectedObject_; }
+  inline Object *getSelectedObject() { return selectedObject_; }
   inline void setSelectedObject(Object *object) {
+    selectedObject_ = object;
     if (object)
-      selectedObject_ = object->getID() - 1;
+      selectedObjectID_ = object->getID() - 1;
     else
-      selectedObject_ = -1;
+      selectedObjectID_ = -1;
   }
 
 private:
-  size_t selectedObject_ = -1;
+  size_t selectedObjectID_ = -1;
+  Object *selectedObject_ = nullptr;
   ImGuiLayer *scene_ = nullptr;
 };

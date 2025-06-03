@@ -17,3 +17,6 @@
 	path = vendor/imgui
 	url = git@gitlab.com:ashen-engine/imgui.git
 	branch = docking
+[submodule "vendor/ImGuizmo"]
+	path = vendor/ImGuizmo
+	url = git@gitlab.com:ashen-engine/ImGuizmo.git

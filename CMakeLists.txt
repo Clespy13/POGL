@@ -47,11 +47,19 @@ file(GLOB_RECURSE VERTEX "assets/*.vs")
 file(GLOB_RECURSE FRAGMENTS "assets/*.fs")
 file(GLOB_RECURSE IMAGES "assets/*.jpg")
 
-add_executable(pogl ${SOURCES} ${HEADERS} ${VERTEX} ${FRAGMENTS} ${IMAGES}
-                    vendor/ImGuiFileDialog/ImGuiFileDialog.cpp)
+add_executable(
+  pogl
+  ${SOURCES}
+  ${HEADERS}
+  ${VERTEX}
+  ${FRAGMENTS}
+  ${IMAGES}
+  vendor/ImGuiFileDialog/ImGuiFileDialog.cpp
+  vendor/ImGuizmo/ImGuizmo.h
+  vendor/ImGuizmo/ImGuizmo.cpp)
 
-target_include_directories(pogl PUBLIC "src"
-                                       vendor/ImGuiFileDialog/ImGuiFileDialog.h)
+target_include_directories(pogl PUBLIC "src" vendor/ImGuiFileDialog
+                                       vendor/ImGuizmo)
 add_compile_definitions(GLFW_INCLUDE_NONE)
 
 target_link_libraries(pogl PUBLIC glfw glm::glm glad imgui stb)

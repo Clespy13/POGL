@@ -31,6 +31,8 @@ public:
   unsigned int GetWidth() { return width_; }
   unsigned int GetHeight() { return height_; }
 
+  inline FrameBufferSpecifications &getSpecs() { return specs_; }
+
 private:
   FrameBufferSpecifications specs_;
   GLuint id_;

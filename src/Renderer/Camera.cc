@@ -10,6 +10,7 @@ Camera::Camera() {
 
 Camera::Camera(float fov, float aspectRatio, float nearClip, float farClip)
     : fov_(fov), aspectRatio_(aspectRatio), near_(nearClip), far_(farClip) {
+  viewPortWidth_ = aspectRatio * viewPortHeight_;
   UpdateProjection();
   UpdateView();
 }

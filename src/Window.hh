@@ -13,7 +13,6 @@ public:
   void OnUpdate();
 
   static void WindowSizeCallback(GLFWwindow *window, int width, int height);
-  static void CursorPosCallback(GLFWwindow *window, double xPos, double yPos);
 
   inline GLFWwindow *getNativeWindow() { return m_Window; }
 

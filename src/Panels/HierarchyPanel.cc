@@ -41,7 +41,7 @@ void HierarchyPanel::OnImGuiRender() {
         ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanFullWidth;
 
     for (size_t n = 0; n < objects.size(); n++) {
-      bool is_selected = (selectedObject_ == n);
+      bool is_selected = (selectedObjectID_ == n);
       ImGuiTreeNodeFlags this_node_flags = node_flags |
                                            ImGuiTreeNodeFlags_Leaf |
                                            ImGuiTreeNodeFlags_NoTreePushOnOpen;
@@ -50,10 +50,12 @@ void HierarchyPanel::OnImGuiRender() {
         this_node_flags |= ImGuiTreeNodeFlags_Selected;
 
       ImGui::TreeNodeEx((void *)(intptr_t)n, this_node_flags, "%s",
-                        objects[n].object->getName().c_str());
+                        objects[n]->getName().c_str());
 
-      if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen())
-        selectedObject_ = n;
+      if (ImGui::IsItemClicked() && !ImGui::IsItemToggledOpen()) {
+        selectedObjectID_ = n;
+        selectedObject_ = objects[n];
+      }
     }
 
     ImGui::TreePop();
@@ -65,8 +67,8 @@ void HierarchyPanel::OnImGuiRender() {
   ImGui::Text("Hovered Object: %s", name.c_str());
 
   for (size_t n = 0; n < objects.size(); n++) {
-    bool is_selected = (selectedObject_ == n);
-    auto obj = objects[n].object;
+    bool is_selected = (selectedObjectID_ == n);
+    auto obj = objects[n];
     if (is_selected) {
       ImGui::DragFloat3("Position", glm::value_ptr(obj->getPos()), 0.005f);
       ImGui::DragFloat3("Rotation", glm::value_ptr(obj->getRot()), 0.005f);
