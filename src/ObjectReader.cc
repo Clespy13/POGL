@@ -24,9 +24,9 @@ Object *ObjectReader::readObject(const fs::path &filePath) {
   std::string line;
 
   std::string name;
-  std::vector<glm::vec3> tempPositions;
-  std::vector<glm::vec2> tempTexCoords;
-  std::vector<glm::vec3> tempNormals;
+  std::vector<math::vec3> tempPositions;
+  std::vector<math::vec2> tempTexCoords;
+  std::vector<math::vec3> tempNormals;
 
   while (std::getline(fileStream, line)) {
     std::istringstream ss(line);
@@ -40,20 +40,20 @@ Object *ObjectReader::readObject(const fs::path &filePath) {
       ss >> name;
 
     if (type == "v") {
-      glm::vec3 pos;
-      ss >> pos.x >> pos.y >> pos.z;
+      math::vec3 pos;
+      ss >> pos.x() >> pos.y() >> pos.z();
       tempPositions.push_back(pos);
     }
 
     if (type == "vn") {
-      glm::vec3 norm;
-      ss >> norm.x >> norm.y >> norm.z;
+      math::vec3 norm;
+      ss >> norm.x() >> norm.y() >> norm.z();
       tempNormals.push_back(norm);
     }
 
     if (type == "vt") {
-      glm::vec2 tex;
-      ss >> tex.x >> tex.y;
+      math::vec2 tex;
+      ss >> tex.x() >> tex.y();
       tempTexCoords.push_back(tex);
     }
 

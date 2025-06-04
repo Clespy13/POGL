@@ -2,39 +2,41 @@
 #include "Application.hh"
 
 #include "ImGuizmo/ImGuizmo.h"
+#include "ObjectReader.hh"
 #include "Renderer/Camera.hh"
 #include "Renderer/FrameBuffer.hh"
 #include "Renderer/Shader.hh"
+#include "math/Math.hh"
 #include <GL/gl.h>
 #include <algorithm>
-#include <glm/gtc/matrix_transform.hpp>
 
 #include <imgui.h>
 #include <imgui/backends/imgui_impl_glfw.h>
 #include <imgui/backends/imgui_impl_opengl3.h>
-
-#define GLM_ENABLE_EXPERIMENTAL
-#include <glm/gtx/matrix_decompose.hpp>
-#include <glm/gtx/quaternion.hpp>
-
-#include "glm/gtc/type_ptr.hpp"
+#include <iostream>
 
 ImGuiLayer::ImGuiLayer() {
   ImGui::CreateContext();
   ImGuiIO &io = ImGui::GetIO();
-  io.ConfigFlags |=
-      ImGuiConfigFlags_NavEnableKeyboard; // Enable Keyboard Controls
+  io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
   io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+  io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
 
-  // Setup Dear ImGui style
-  // ImGui::StyleColorsDark();
-  SetupModernStyle();
+  // SetupUnityStyle();
 
   ImGui_ImplGlfw_InitForOpenGL(Application::getInstance()->getNativeWindow(),
                                true);
   ImGui_ImplOpenGL3_Init("#version 410");
 
-  hierarchy_ = HierarchyPanel{this};
+  // Initialize editor state
+  selectedRenderMode_ = 1; // Solid by default
+  operationType_ = ImGuizmo::TRANSLATE;
+  isPlayMode_ = false;
+  showStats_ = true;
+  showConsole_ = true;
+  showInspector_ = true;
+  showHierarchy_ = true;
+  showProject_ = true;
 }
 
 void ImGuiLayer::OnAttach() {
@@ -48,20 +50,27 @@ void ImGuiLayer::OnAttach() {
   specs.Height = window->getHeight();
   fbo_ = new FrameBuffer(specs);
   camera_ = new Camera();
+
+  objects_.emplace_back(ObjectReader::readObject("assets/test.obj"));
+}
+
+void ImGuiLayer::ScrollCallback(GLFWwindow *, double xoffset, double yoffset) {
+  ImGuiIO &io = ImGui::GetIO();
+  io.MouseWheelH += (float)xoffset;
+  io.MouseWheel += (float)yoffset;
 }
 
 void ImGuiLayer::OnUpdate() {
-
   auto specs = fbo_->getSpecs();
-  if (viewportSize_.x > 0 && viewportSize_.y > 0 &&
-      (specs.Width != viewportSize_.x || specs.Height != viewportSize_.y)) {
-    fbo_->Resize(viewportSize_.x, viewportSize_.y);
-    camera_->setViewportSize(viewportSize_.x, viewportSize_.y);
+  if (viewportSize_.x() > 0 && viewportSize_.y() > 0 &&
+      (specs.Width != viewportSize_.x() || specs.Height != viewportSize_.y())) {
+    fbo_->Resize(viewportSize_.x(), viewportSize_.y());
+    camera_->setViewportSize(viewportSize_.x(), viewportSize_.y());
   }
 
   fbo_->Bind();
 
-  glClearColor(0.1f, 0.1f, 0.1f, 1.0f);
+  glClearColor(0.15f, 0.15f, 0.15f, 1.0f);
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
   glEnable(GL_DEPTH_TEST);
 
@@ -79,31 +88,51 @@ void ImGuiLayer::OnUpdate() {
 
   fbo_->ClearAttachment(1, -1);
 
+  // Update uniforms
+  unsigned int viewLoc = glGetUniformLocation(shader_->getID(), "view");
+  glUniformMatrix4fv(viewLoc, 1, GL_FALSE, math::ptr(camera_->getViewMatrix()));
+
+  unsigned int projectionLoc =
+      glGetUniformLocation(shader_->getID(), "projection");
+  glUniformMatrix4fv(projectionLoc, 1, GL_FALSE,
+                     math::ptr(camera_->getProjectionMatrix()));
+
+  unsigned int lightDir =
+      glGetUniformLocation(shader_->getID(), "lightDirection");
+  glUniform3f(lightDir, -1, -1, -1);
+
+  unsigned int lightColor =
+      glGetUniformLocation(shader_->getID(), "lightColor");
+  glUniform3f(lightColor, 1, 1, 1);
+
+  // Render objects
   for (auto obj : objects_) {
     obj->InitObject(shader_);
-    obj->UpdateObject(this);
-
+    obj->UpdateObject();
     glDrawArrays(GL_TRIANGLES, 0, obj->getVertices().size());
   }
 
-  auto [mx, my] = ImGui::GetMousePos();
-  mx -= viewportBounds_[0].x;
-  my -= viewportBounds_[0].y;
+  HandleViewportInput();
+  fbo_->Unbind();
+}
 
-  glm::vec2 viewportSize = viewportBounds_[1] - viewportBounds_[0];
-  my = viewportSize.y - my;
+void ImGuiLayer::HandleViewportInput() {
+  auto [mx, my] = ImGui::GetMousePos();
+  mx -= viewportBounds_[0].x();
+  my -= viewportBounds_[0].y();
+
+  math::vec2 viewportSize = viewportBounds_[1] - viewportBounds_[0];
+  my = viewportSize.y() - my;
 
   int mouseX = (int)mx;
   int mouseY = (int)my;
 
-  // check if in window
-  if (mouseX >= 0 && mouseY >= 0 && mouseX <= (int)viewportSize.x &&
-      mouseY <= (int)viewportSize.y) {
+  if (mouseX >= 0 && mouseY >= 0 && mouseX <= (int)viewportSize.x() &&
+      mouseY <= (int)viewportSize.y()) {
     int pixelData = fbo_->ReadPixel(1, mouseX, mouseY);
     hoveredObject_ = nullptr;
 
     if (pixelData != -1) {
-      // find the id based on what pixel was read
       auto find = std::find_if(objects_.begin(), objects_.end(), [&](auto obj) {
         return obj->getID() == pixelData;
       });
@@ -112,40 +141,390 @@ void ImGuiLayer::OnUpdate() {
     }
   }
 
-  if (ImGui::IsMouseClicked(0) && viewportHovered_ && !ImGuizmo::IsOver()) {
-    hierarchy_.setSelectedObject(hoveredObject_);
+  bool validation =
+      viewportHovered_ && !ImGuizmo::IsOver() && !ImGuizmo::IsUsing();
+
+  if (ImGui::IsMouseClicked(0) && validation) {
+    selectedObject_ = hoveredObject_;
   }
 
-  fbo_->Unbind();
+  if (ImGui::IsMouseDown(0) && validation) {
+    ImVec2 delta = ImGui::GetMouseDragDelta(0, 1.0f);
+    if (delta.x != 0.0f || delta.y != 0.0f) {
+      camera_->MousePan({delta.x, delta.y});
+      ImGui::ResetMouseDragDelta(0);
+    }
+  }
+
+  if (ImGui::IsMouseDown(1) && validation) {
+    ImVec2 delta = ImGui::GetMouseDragDelta(1, 1.0f);
+    if (delta.x != 0.0f || delta.y != 0.0f) {
+      camera_->MouseRotate({math::radians(delta.x), math::radians(delta.y)});
+      ImGui::ResetMouseDragDelta(1);
+    }
+  }
+
+  ImGuiIO &io = ImGui::GetIO();
+  if (io.MouseWheel != 0.0f)
+    camera_->MouseZoom(io.MouseWheel);
 }
 
 void ImGuiLayer::OnImGuiRender() {
+  RenderMainMenuBar();
+  SetupDockspace();
+
+  if (showHierarchy_)
+    RenderHierarchyPanel();
+  if (showInspector_)
+    RenderInspectorPanel();
+  if (showProject_)
+    RenderProjectPanel();
+  // if (showConsole_)
+  //   RenderConsolePanel();
+  if (showStats_)
+    RenderStatsPanel();
+
+  RenderSceneViewport();
+  // RenderGameViewport();
+}
+
+void ImGuiLayer::RenderMainMenuBar() {
+  if (ImGui::BeginMainMenuBar()) {
+    if (ImGui::BeginMenu("File")) {
+      if (ImGui::MenuItem("New Scene", "Ctrl+N")) { /* TODO: Implement */
+      }
+      if (ImGui::MenuItem("Open Scene", "Ctrl+O")) { /* TODO: Implement */
+      }
+      if (ImGui::MenuItem("Save Scene", "Ctrl+S")) { /* TODO: Implement */
+      }
+      ImGui::Separator();
+      if (ImGui::MenuItem("Exit", "Alt+F4")) { /* TODO: Implement */
+      }
+      ImGui::EndMenu();
+    }
+
+    if (ImGui::BeginMenu("Edit")) {
+      if (ImGui::MenuItem("Undo", "Ctrl+Z")) { /* TODO: Implement */
+      }
+      if (ImGui::MenuItem("Redo", "Ctrl+Y")) { /* TODO: Implement */
+      }
+      ImGui::Separator();
+      if (ImGui::MenuItem("Select All", "Ctrl+A")) { /* TODO: Implement */
+      }
+      ImGui::EndMenu();
+    }
+
+    if (ImGui::BeginMenu("GameObject")) {
+      if (ImGui::MenuItem("Create Empty")) { /* TODO: Implement */
+      }
+      ImGui::Separator();
+      if (ImGui::BeginMenu("3D Object")) {
+        if (ImGui::MenuItem("Cube")) { /* TODO: Implement */
+        }
+        if (ImGui::MenuItem("Sphere")) { /* TODO: Implement */
+        }
+        if (ImGui::MenuItem("Cylinder")) { /* TODO: Implement */
+        }
+        if (ImGui::MenuItem("Plane")) { /* TODO: Implement */
+        }
+        ImGui::EndMenu();
+      }
+      if (ImGui::BeginMenu("Light")) {
+        if (ImGui::MenuItem("Directional Light")) { /* TODO: Implement */
+        }
+        if (ImGui::MenuItem("Point Light")) { /* TODO: Implement */
+        }
+        if (ImGui::MenuItem("Spot Light")) { /* TODO: Implement */
+        }
+        ImGui::EndMenu();
+      }
+      ImGui::EndMenu();
+    }
+
+    if (ImGui::BeginMenu("Window")) {
+      ImGui::MenuItem("Hierarchy", nullptr, &showHierarchy_);
+      ImGui::MenuItem("Inspector", nullptr, &showInspector_);
+      ImGui::MenuItem("Project", nullptr, &showProject_);
+      ImGui::MenuItem("Console", nullptr, &showConsole_);
+      ImGui::MenuItem("Stats", nullptr, &showStats_);
+      ImGui::EndMenu();
+    }
+
+    // Play controls in the center
+    ImVec2 menuSize = ImGui::GetWindowSize();
+    float playButtonWidth = 120.0f;
+    ImGui::SetCursorPosX((menuSize.x - playButtonWidth) * 0.5f);
+
+    ImGui::PushStyleColor(ImGuiCol_Button,
+                          isPlayMode_ ? ImVec4(0.2f, 0.7f, 0.2f, 1.0f)
+                                      : ImVec4(0.3f, 0.3f, 0.3f, 1.0f));
+
+    if (ImGui::Button(isPlayMode_ ? "■ Stop" : "▶ Play", ImVec2(50, 0))) {
+      isPlayMode_ = !isPlayMode_;
+    }
+    ImGui::PopStyleColor();
+
+    ImGui::SameLine();
+    if (ImGui::Button("⏸ Pause", ImVec2(50, 0))) {
+      // TODO: Implement pause
+    }
+
+    ImGui::EndMainMenuBar();
+  }
+}
+
+void ImGuiLayer::SetupDockspace() {
   ImGuiViewport *viewport = ImGui::GetMainViewport();
-  ImGui::SetNextWindowPos(viewport->Pos);
-  ImGui::SetNextWindowSize(viewport->Size);
+  ImGui::SetNextWindowPos(viewport->WorkPos);
+  ImGui::SetNextWindowSize(viewport->WorkSize);
   ImGui::SetNextWindowViewport(viewport->ID);
 
-  ImGui::Begin("Docking", nullptr,
-               ImGuiWindowFlags_NoDocking | ImGuiWindowFlags_NoTitleBar |
-                   ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize |
-                   ImGuiWindowFlags_NoMove |
-                   ImGuiWindowFlags_NoBringToFrontOnFocus |
-                   ImGuiWindowFlags_NoNavFocus);
+  ImGuiWindowFlags windowFlags =
+      ImGuiWindowFlags_MenuBar | ImGuiWindowFlags_NoDocking;
+  windowFlags |= ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoCollapse;
+  windowFlags |= ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove;
+  windowFlags |=
+      ImGuiWindowFlags_NoBringToFrontOnFocus | ImGuiWindowFlags_NoNavFocus;
 
-  ImGuiID dockspace_id = ImGui::GetID("DockSpace");
-  ImGui::DockSpace(dockspace_id, ImVec2(0.0f, 0.0f),
-                   ImGuiDockNodeFlags_PassthruCentralNode);
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f);
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
 
-  hierarchy_.OnImGuiRender();
+  ImGui::Begin("DockSpace Demo", nullptr, windowFlags);
+  ImGui::PopStyleVar(3);
 
+  ImGuiID dockspaceId = ImGui::GetID("MyDockSpace");
+  ImGui::DockSpace(dockspaceId, ImVec2(0.0f, 0.0f), ImGuiDockNodeFlags_None);
+
+  ImGui::End();
+}
+
+void ImGuiLayer::RenderHierarchyPanel() {
+  ImGui::Begin("Hierarchy", &showHierarchy_);
+
+  // Search bar
+  static char searchBuffer[256] = "";
+  ImGui::SetNextItemWidth(-1);
+  ImGui::InputTextWithHint("##search", "Search...", searchBuffer,
+                           sizeof(searchBuffer));
+
+  ImGui::Separator();
+
+  // Scene tree
+  if (ImGui::TreeNodeEx("Scene", ImGuiTreeNodeFlags_DefaultOpen |
+                                     ImGuiTreeNodeFlags_FramePadding)) {
+    for (auto &obj : objects_) {
+      ImGuiTreeNodeFlags nodeFlags =
+          ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_FramePadding;
+
+      if (selectedObject_ == obj) {
+        nodeFlags |= ImGuiTreeNodeFlags_Selected;
+      }
+
+      bool nodeOpen = ImGui::TreeNodeEx(obj->getName().c_str(), nodeFlags);
+
+      if (ImGui::IsItemClicked()) {
+        selectedObject_ = obj;
+      }
+
+      // Context menu
+      if (ImGui::BeginPopupContextItem()) {
+        if (ImGui::MenuItem("Delete")) {
+          if (selectedObject_ == obj)
+            selectedObject_ = nullptr;
+          popObject(obj);
+        }
+        if (ImGui::MenuItem("Duplicate")) {
+          // TODO: Duplicate object
+        }
+        if (ImGui::MenuItem("Rename")) {
+          // TODO: Rename object
+        }
+        ImGui::EndPopup();
+      }
+
+      if (nodeOpen) {
+        ImGui::TreePop();
+      }
+    }
+    ImGui::TreePop();
+  }
+
+  ImGui::End();
+}
+
+void ImGuiLayer::RenderInspectorPanel() {
+  ImGui::Begin("Inspector", &showInspector_);
+
+  if (selectedObject_) {
+    // Object name
+    static char nameBuffer[256];
+    strcpy(nameBuffer, selectedObject_->getName().c_str());
+    if (ImGui::InputText("Name", nameBuffer, sizeof(nameBuffer))) {
+      selectedObject_->setName(std::string(nameBuffer));
+    }
+
+    ImGui::Separator();
+
+    // Transform component
+    if (ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen)) {
+      math::vec3 &pos = selectedObject_->getPos();
+      math::quat &rot = selectedObject_->getRot();
+      math::vec3 rotation = {rot.x, rot.y, rot.z};
+      math::vec3 &scale = selectedObject_->getScale();
+
+      ImGui::DragFloat3("Position", math::ptr(pos), 0.1f);
+      if (ImGui::DragFloat3("Rotation", math::ptr(rotation), 0.1f)) {
+        selectedObject_->setRot(
+            {rot.w, rotation.x(), rotation.y(), rotation.z()});
+      }
+      ImGui::DragFloat3("Scale", math::ptr(scale), 0.1f, 0.01f);
+    }
+
+    // Renderer component
+    if (ImGui::CollapsingHeader("Mesh Renderer",
+                                ImGuiTreeNodeFlags_DefaultOpen)) {
+      math::vec3 &color = selectedObject_->getColor();
+      ImGui::ColorEdit3("Color", math::ptr(color));
+    }
+
+    // Add Component button
+    ImGui::Separator();
+    if (ImGui::Button("Add Component", ImVec2(-1, 0))) {
+      ImGui::OpenPopup("AddComponentPopup");
+    }
+
+    if (ImGui::BeginPopup("AddComponentPopup")) {
+      if (ImGui::MenuItem("Mesh Filter")) { /* TODO */
+      }
+      if (ImGui::MenuItem("Collider")) { /* TODO */
+      }
+      if (ImGui::MenuItem("Rigidbody")) { /* TODO */
+      }
+      if (ImGui::MenuItem("Script")) { /* TODO */
+      }
+      ImGui::EndPopup();
+    }
+
+  } else {
+    ImGui::TextDisabled("No object selected");
+  }
+
+  ImGui::End();
+}
+
+void ImGuiLayer::RenderProjectPanel() {
+  ImGui::Begin("Project", &showProject_);
+
+  // Toolbar
+  if (ImGui::Button("Import")) { /* TODO: Import assets */
+  }
+  ImGui::SameLine();
+  if (ImGui::Button("Create")) {
+    ImGui::OpenPopup("CreateAssetPopup");
+  }
+
+  if (ImGui::BeginPopup("CreateAssetPopup")) {
+    if (ImGui::MenuItem("Folder")) { /* TODO */
+    }
+    if (ImGui::MenuItem("Material")) { /* TODO */
+    }
+    if (ImGui::MenuItem("Script")) { /* TODO */
+    }
+    ImGui::EndPopup();
+  }
+
+  ImGui::Separator();
+
+  // Asset browser
+  static int selectedAsset = -1;
+
+  // Example assets (you'd load these from your project folder)
+  const char *assets[] = {"📁 Materials", "📁 Models",    "📁 Textures",
+                          "📁 Scripts",   "🎯 shader.vs", "🎯 shader.fs"};
+
+  for (int i = 0; i < IM_ARRAYSIZE(assets); i++) {
+    if (ImGui::Selectable(assets[i], selectedAsset == i)) {
+      selectedAsset = i;
+    }
+
+    if (ImGui::BeginDragDropSource()) {
+      ImGui::SetDragDropPayload("ASSET", &i, sizeof(int));
+      ImGui::Text("Dragging %s", assets[i]);
+      ImGui::EndDragDropSource();
+    }
+  }
+
+  ImGui::End();
+}
+
+// void ImGuiLayer::RenderConsolePanel() {
+//   ImGui::Begin("Console", &showConsole_);
+//
+//   // Console toolbar
+//   if (ImGui::Button("Clear")) {
+//     consoleMessages_.clear();
+//   }
+//   ImGui::SameLine();
+//
+//   static bool showInfo = true, showWarnings = true, showErrors = true;
+//   ImGui::Checkbox("Info", &showInfo);
+//   ImGui::SameLine();
+//   ImGui::Checkbox("Warnings", &showWarnings);
+//   ImGui::SameLine();
+//   ImGui::Checkbox("Errors", &showErrors);
+//
+//   ImGui::Separator();
+//
+//   // Console messages
+//   ImGui::BeginChild("ConsoleMessages");
+//   for (const auto &msg : consoleMessages_) {
+//     ImVec4 color = ImVec4(1, 1, 1, 1);
+//     switch (msg.type) {
+//     case ConsoleMessageType::Warning:
+//       color = ImVec4(1, 1, 0, 1);
+//       break;
+//     case ConsoleMessageType::Error:
+//       color = ImVec4(1, 0, 0, 1);
+//       break;
+//     }
+//
+//     ImGui::PushStyleColor(ImGuiCol_Text, color);
+//     ImGui::TextWrapped("%s", msg.message.c_str());
+//     ImGui::PopStyleColor();
+//   }
+//   ImGui::EndChild();
+//
+//   ImGui::End();
+// }
+
+void ImGuiLayer::RenderStatsPanel() {
+  ImGui::Begin("Stats", &showStats_);
+
+  int i = 0;
+  std::for_each(objects_.begin(), objects_.end(),
+                [&](Object *obj) { i += obj->getVertices().size(); });
+
+  ImGuiIO &io = ImGui::GetIO();
+  ImGui::Text("FPS: %.1f (%.3f ms)", io.Framerate, 1000.0f / io.Framerate);
+  ImGui::Text("Objects: %d", (int)objects_.size());
+  ImGui::Text("Vertices: %d", i);
+
+  ImGui::Separator();
+  ImGui::Text("Camera Position: (%.1f, %.1f, %.1f)", camera_->getPosition().x(),
+              camera_->getPosition().y(), camera_->getPosition().z());
+
+  ImGui::End();
+}
+
+void ImGuiLayer::RenderSceneViewport() {
   ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, {0, 0});
   ImGui::Begin("Scene");
-  viewportHovered_ = ImGui::IsWindowHovered();
 
+  viewportHovered_ = ImGui::IsWindowHovered();
   auto viewportMinRegion = ImGui::GetWindowContentRegionMin();
   auto viewportMaxRegion = ImGui::GetWindowContentRegionMax();
   auto viewportOffset = ImGui::GetWindowPos();
-  auto viewportWindowSize = ImGui::GetWindowSize();
 
   viewportBounds_[0] = {viewportMinRegion.x + viewportOffset.x,
                         viewportMinRegion.y + viewportOffset.y};
@@ -153,56 +532,140 @@ void ImGuiLayer::OnImGuiRender() {
                         viewportMaxRegion.y + viewportOffset.y};
 
   ImVec2 imguiViewportSize = ImGui::GetContentRegionAvail();
-  glm::vec2 viewportSize = {imguiViewportSize.x, imguiViewportSize.y};
-  viewportSize_ = {viewportSize.x, viewportSize.y};
+  viewportSize_ = {imguiViewportSize.x, imguiViewportSize.y};
 
-  ImVec2 imagePos = ImGui::GetCursorScreenPos();
-  ImVec2 imageSize = ImVec2(viewportSize_.x, viewportSize_.y);
-
+  // Render viewport
   auto textureID = fbo_->GetColorTextureID();
-  ImGui::Image((ImTextureID)textureID, imageSize, ImVec2(0, 1), ImVec2(1, 0));
+  ImGui::Image((ImTextureID)textureID, imguiViewportSize, ImVec2(0, 1),
+               ImVec2(1, 0));
 
-  Object *selectedObject = hierarchy_.getSelectedObject();
-  if (selectedObject) {
+  // Gizmos
+  RenderGizmos();
+
+  // Viewport controls overlay
+  RenderViewportControls();
+
+  ImGui::End();
+  ImGui::PopStyleVar();
+}
+
+// void ImGuiLayer::RenderGameViewport() {
+//   ImGui::Begin("Game");
+//
+//   ImVec2 gameViewportSize = ImGui::GetContentRegionAvail();
+//   auto textureID = fbo_->GetColorTextureID();
+//   ImGui::Image((ImTextureID)textureID, gameViewportSize, ImVec2(0, 1),
+//                ImVec2(1, 0));
+//
+//   ImGui::End();
+// }
+
+void ImGuiLayer::RenderGizmos() {
+  if (selectedObject_) {
     ImGuizmo::SetOrthographic(false);
     ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
 
-    ImGuizmo::SetRect(imagePos.x, imagePos.y, imageSize.x, imageSize.y);
+    ImVec2 windowPos = ImGui::GetWindowPos();
+    ImVec2 windowSize = ImGui::GetWindowSize();
+    ImGuizmo::SetRect(windowPos.x, windowPos.y, windowSize.x, windowSize.y);
 
-    const glm::mat4 cameraProjection = camera_->getProjectionMatrix();
-    const glm::mat4 cameraView = camera_->getViewMatrix();
+    const math::mat4 cameraProjection = camera_->getProjectionMatrix();
+    const math::mat4 cameraView = camera_->getViewMatrix();
+    math::mat4 transform = selectedObject_->getTransform();
 
-    glm::mat4 transform = selectedObject->getTransform();
-
-    // Set operation type
-    operationType_ = ImGuizmo::OPERATION::UNIVERSAL;
-
-    // Manipulate the object
-    bool wasManipulated = ImGuizmo::Manipulate(
-        glm::value_ptr(cameraView), glm::value_ptr(cameraProjection),
-        (ImGuizmo::OPERATION)operationType_, ImGuizmo::LOCAL,
-        glm::value_ptr(transform),
-        nullptr, // deltaMatrix
-        nullptr  // snap
-    );
+    bool wasManipulated =
+        ImGuizmo::Manipulate(math::ptr(cameraView), math::ptr(cameraProjection),
+                             (ImGuizmo::OPERATION)operationType_,
+                             ImGuizmo::LOCAL, math::ptr(transform));
 
     if (wasManipulated) {
-      glm::vec3 translation, rotation, scale;
-      ImGuizmo::DecomposeMatrixToComponents(
-          glm::value_ptr(transform), glm::value_ptr(translation),
-          glm::value_ptr(rotation), glm::value_ptr(scale));
+      math::quat previous_quat = selectedObject_->getRot();
+      math::vec3 translation, scale;
+      math::quat rotation;
+      math::decomposeTransform(transform, translation, rotation, scale);
 
-      selectedObject->setPos(translation);
-      selectedObject->setRot(glm::radians(rotation));
-      selectedObject->setScale(scale);
+      if (dot(rotation, previous_quat) < 0) {
+        rotation =
+            math::quat(-rotation.w, -rotation.x, -rotation.y, -rotation.z);
+      }
+
+      std::cout << rotation << std::endl;
+
+      selectedObject_->setPos(translation);
+      selectedObject_->setScale(scale);
+      selectedObject_->setRot(rotation);
     }
+  }
+}
+
+void ImGuiLayer::RenderViewportControls() {
+  ImVec2 windowPos = ImGui::GetWindowPos();
+  ImVec2 windowSize = ImGui::GetWindowSize();
+
+  // Gizmo mode buttons (top-left)
+  ImGui::SetNextWindowPos(ImVec2(windowPos.x + 10, windowPos.y + 10));
+  ImGui::SetNextWindowBgAlpha(0.8f);
+
+  if (ImGui::Begin("GizmoControls", nullptr,
+                   ImGuiWindowFlags_NoTitleBar |
+                       ImGuiWindowFlags_AlwaysAutoResize |
+                       ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove)) {
+
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(2, 0));
+
+    if (ImGui::Button("T", ImVec2(25, 25)))
+      operationType_ = ImGuizmo::TRANSLATE;
+    ImGui::SameLine();
+    if (ImGui::Button("R", ImVec2(25, 25)))
+      operationType_ = ImGuizmo::ROTATE;
+    ImGui::SameLine();
+    if (ImGui::Button("S", ImVec2(25, 25)))
+      operationType_ = ImGuizmo::SCALE;
+
+    ImGui::PopStyleVar();
   }
   ImGui::End();
 
-  RenderModeButtons(viewportOffset, viewportWindowSize);
+  // Render mode buttons (top-right)
+  ImGui::SetNextWindowPos(
+      ImVec2(windowPos.x + windowSize.x - 120, windowPos.y + 10));
+  ImGui::SetNextWindowBgAlpha(0.8f);
 
-  ImGui::PopStyleVar();
+  if (ImGui::Begin("RenderModeControls", nullptr,
+                   ImGuiWindowFlags_NoTitleBar |
+                       ImGuiWindowFlags_AlwaysAutoResize |
+                       ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove)) {
 
+    ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(2, 0));
+
+    ImGui::PushStyleColor(ImGuiCol_Button,
+                          selectedRenderMode_ == 1
+                              ? ImVec4(0.26f, 0.59f, 0.98f, 1.0f)
+                              : ImVec4(0.2f, 0.2f, 0.25f, 1.0f));
+    if (ImGui::Button("Solid", ImVec2(35, 25)))
+      selectedRenderMode_ = 1;
+    ImGui::PopStyleColor();
+
+    ImGui::SameLine();
+    ImGui::PushStyleColor(ImGuiCol_Button,
+                          selectedRenderMode_ == 2
+                              ? ImVec4(0.26f, 0.59f, 0.98f, 1.0f)
+                              : ImVec4(0.2f, 0.2f, 0.25f, 1.0f));
+    if (ImGui::Button("Wire", ImVec2(35, 25)))
+      selectedRenderMode_ = 2;
+    ImGui::PopStyleColor();
+
+    ImGui::SameLine();
+    ImGui::PushStyleColor(ImGuiCol_Button,
+                          selectedRenderMode_ == 3
+                              ? ImVec4(0.26f, 0.59f, 0.98f, 1.0f)
+                              : ImVec4(0.2f, 0.2f, 0.25f, 1.0f));
+    if (ImGui::Button("Point", ImVec2(35, 25)))
+      selectedRenderMode_ = 3;
+    ImGui::PopStyleColor();
+
+    ImGui::PopStyleVar();
+  }
   ImGui::End();
 }
 
@@ -235,241 +698,4 @@ void ImGuiLayer::End() {
     ImGui::RenderPlatformWindowsDefault();
     glfwMakeContextCurrent(backup_current_context);
   }
-}
-
-void ImGuiLayer::SetupModernStyle() {
-  ImGuiStyle &style = ImGui::GetStyle();
-  ImVec4 *colors = style.Colors;
-
-  // Main colors
-  const ImVec4 bg_dark = ImVec4(0.12f, 0.12f, 0.15f, 1.0f); // Dark background
-  const ImVec4 bg_medium =
-      ImVec4(0.18f, 0.18f, 0.22f, 1.0f); // Medium background
-  const ImVec4 bg_light = ImVec4(0.25f, 0.25f, 0.30f, 1.0f); // Light background
-  const ImVec4 accent_blue =
-      ImVec4(0.26f, 0.59f, 0.98f, 1.0f); // Bright blue accent
-  const ImVec4 accent_orange =
-      ImVec4(1.0f, 0.43f, 0.35f, 1.0f); // Orange accent
-  const ImVec4 text_primary = ImVec4(0.95f, 0.95f, 0.95f, 1.0f); // Primary text
-  const ImVec4 text_secondary =
-      ImVec4(0.7f, 0.7f, 0.7f, 1.0f);                          // Secondary text
-  const ImVec4 border_color = ImVec4(0.4f, 0.4f, 0.45f, 1.0f); // Border color
-  const ImVec4 hover_color = ImVec4(0.35f, 0.35f, 0.4f, 1.0f); // Hover state
-  const ImVec4 active_color = ImVec4(0.45f, 0.45f, 0.5f, 1.0f); // Active state
-
-  // Window and background colors
-  colors[ImGuiCol_WindowBg] = bg_dark;
-  colors[ImGuiCol_ChildBg] = bg_medium;
-  colors[ImGuiCol_PopupBg] = ImVec4(0.08f, 0.08f, 0.11f, 0.94f);
-  colors[ImGuiCol_Border] = border_color;
-  colors[ImGuiCol_BorderShadow] = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
-
-  // Frame backgrounds (inputs, combo boxes, etc.)
-  colors[ImGuiCol_FrameBg] = bg_medium;
-  colors[ImGuiCol_FrameBgHovered] = hover_color;
-  colors[ImGuiCol_FrameBgActive] = active_color;
-
-  // Title bar
-  colors[ImGuiCol_TitleBg] = bg_dark;
-  colors[ImGuiCol_TitleBgActive] = ImVec4(0.16f, 0.16f, 0.21f, 1.0f);
-  colors[ImGuiCol_TitleBgCollapsed] = ImVec4(0.0f, 0.0f, 0.0f, 0.51f);
-
-  // Menu bar
-  colors[ImGuiCol_MenuBarBg] = bg_medium;
-
-  // Scrollbars
-  colors[ImGuiCol_ScrollbarBg] = ImVec4(0.02f, 0.02f, 0.02f, 0.53f);
-  colors[ImGuiCol_ScrollbarGrab] = ImVec4(0.31f, 0.31f, 0.31f, 1.0f);
-  colors[ImGuiCol_ScrollbarGrabHovered] = ImVec4(0.41f, 0.41f, 0.41f, 1.0f);
-  colors[ImGuiCol_ScrollbarGrabActive] = ImVec4(0.51f, 0.51f, 0.51f, 1.0f);
-
-  // Check marks and radio buttons
-  colors[ImGuiCol_CheckMark] = accent_blue;
-
-  // Sliders
-  colors[ImGuiCol_SliderGrab] = accent_blue;
-  colors[ImGuiCol_SliderGrabActive] = ImVec4(0.36f, 0.69f, 1.0f, 1.0f);
-
-  // Buttons
-  colors[ImGuiCol_Button] = ImVec4(0.2f, 0.2f, 0.25f, 1.0f);
-  colors[ImGuiCol_ButtonHovered] = accent_blue;
-  colors[ImGuiCol_ButtonActive] = ImVec4(0.15f, 0.45f, 0.85f, 1.0f);
-
-  // Headers (collapsing headers, selectables)
-  colors[ImGuiCol_Header] = ImVec4(0.2f, 0.2f, 0.25f, 1.0f);
-  colors[ImGuiCol_HeaderHovered] = accent_blue;
-  colors[ImGuiCol_HeaderActive] = ImVec4(0.15f, 0.45f, 0.85f, 1.0f);
-
-  // Separators
-  colors[ImGuiCol_Separator] = border_color;
-  colors[ImGuiCol_SeparatorHovered] = accent_orange;
-  colors[ImGuiCol_SeparatorActive] = ImVec4(1.0f, 0.5f, 0.4f, 1.0f);
-
-  // Resize grips
-  colors[ImGuiCol_ResizeGrip] = ImVec4(0.26f, 0.59f, 0.98f, 0.20f);
-  colors[ImGuiCol_ResizeGripHovered] = ImVec4(0.26f, 0.59f, 0.98f, 0.67f);
-  colors[ImGuiCol_ResizeGripActive] = ImVec4(0.26f, 0.59f, 0.98f, 0.95f);
-
-  // Tabs
-  colors[ImGuiCol_Tab] = ImVec4(0.15f, 0.15f, 0.20f, 1.0f);
-  colors[ImGuiCol_TabHovered] = accent_blue;
-  colors[ImGuiCol_TabActive] = ImVec4(0.20f, 0.50f, 0.90f, 1.0f);
-  colors[ImGuiCol_TabUnfocused] = ImVec4(0.12f, 0.12f, 0.15f, 1.0f);
-  colors[ImGuiCol_TabUnfocusedActive] = ImVec4(0.15f, 0.35f, 0.70f, 1.0f);
-
-  // Docking
-  colors[ImGuiCol_DockingPreview] = ImVec4(0.26f, 0.59f, 0.98f, 0.70f);
-  colors[ImGuiCol_DockingEmptyBg] = ImVec4(0.20f, 0.20f, 0.20f, 1.0f);
-
-  // Plot colors
-  colors[ImGuiCol_PlotLines] = accent_blue;
-  colors[ImGuiCol_PlotLinesHovered] = accent_orange;
-  colors[ImGuiCol_PlotHistogram] = accent_orange;
-  colors[ImGuiCol_PlotHistogramHovered] = ImVec4(1.0f, 0.6f, 0.0f, 1.0f);
-
-  // Table colors
-  colors[ImGuiCol_TableHeaderBg] = ImVec4(0.19f, 0.19f, 0.20f, 1.0f);
-  colors[ImGuiCol_TableBorderStrong] = ImVec4(0.31f, 0.31f, 0.35f, 1.0f);
-  colors[ImGuiCol_TableBorderLight] = ImVec4(0.23f, 0.23f, 0.25f, 1.0f);
-  colors[ImGuiCol_TableRowBg] = ImVec4(0.0f, 0.0f, 0.0f, 0.0f);
-  colors[ImGuiCol_TableRowBgAlt] = ImVec4(1.0f, 1.0f, 1.0f, 0.06f);
-
-  // Text colors
-  colors[ImGuiCol_Text] = text_primary;
-  colors[ImGuiCol_TextDisabled] = text_secondary;
-  colors[ImGuiCol_TextSelectedBg] = ImVec4(0.26f, 0.59f, 0.98f, 0.35f);
-
-  // Drag and drop
-  colors[ImGuiCol_DragDropTarget] = ImVec4(1.0f, 1.0f, 0.0f, 0.90f);
-
-  // Navigation
-  colors[ImGuiCol_NavHighlight] = accent_blue;
-  colors[ImGuiCol_NavWindowingHighlight] = ImVec4(1.0f, 1.0f, 1.0f, 0.70f);
-  colors[ImGuiCol_NavWindowingDimBg] = ImVec4(0.80f, 0.80f, 0.80f, 0.20f);
-  colors[ImGuiCol_ModalWindowDimBg] = ImVec4(0.80f, 0.80f, 0.80f, 0.35f);
-
-  // Style properties for modern look
-  style.WindowPadding = ImVec2(12.0f, 12.0f);
-  style.WindowRounding = 8.0f;
-  style.WindowBorderSize = 1.0f;
-  style.WindowMinSize = ImVec2(32.0f, 32.0f);
-  style.WindowTitleAlign = ImVec2(0.0f, 0.5f);
-  style.WindowMenuButtonPosition = ImGuiDir_Left;
-
-  style.ChildRounding = 6.0f;
-  style.ChildBorderSize = 1.0f;
-
-  style.PopupRounding = 6.0f;
-  style.PopupBorderSize = 1.0f;
-
-  style.FramePadding = ImVec2(8.0f, 6.0f);
-  style.FrameRounding = 4.0f;
-  style.FrameBorderSize = 0.0f;
-
-  style.ItemSpacing = ImVec2(8.0f, 6.0f);
-  style.ItemInnerSpacing = ImVec2(6.0f, 4.0f);
-  style.CellPadding = ImVec2(6.0f, 4.0f);
-
-  style.IndentSpacing = 20.0f;
-  style.ColumnsMinSpacing = 6.0f;
-
-  style.ScrollbarSize = 14.0f;
-  style.ScrollbarRounding = 8.0f;
-
-  style.GrabMinSize = 12.0f;
-  style.GrabRounding = 4.0f;
-
-  style.TabRounding = 4.0f;
-  style.TabBorderSize = 0.0f;
-  // style.TabMinWidthForCloseButton = 0.0f;
-
-  style.ButtonTextAlign = ImVec2(0.5f, 0.5f);
-  style.SelectableTextAlign = ImVec2(0.0f, 0.0f);
-
-  // Anti-aliasing
-  style.AntiAliasedLines = true;
-  style.AntiAliasedLinesUseTex = true;
-  style.AntiAliasedFill = true;
-}
-
-// Enhanced button styling for the render mode buttons
-void ImGuiLayer::RenderModeButtons(ImVec2 viewportOffset,
-                                   ImVec2 viewportWindowSize) {
-  float buttonSize = 35.0f;
-  ImVec2 buttonPos =
-      ImVec2(viewportOffset.x + viewportWindowSize.x - (buttonSize * 3 + 20),
-             viewportOffset.y + 15);
-
-  ImGui::SetNextWindowPos(buttonPos);
-  ImGui::SetNextWindowSize(ImVec2(buttonSize * 3 + 20, buttonSize + 15));
-
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(10, 7));
-  ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 8.0f);
-  ImGui::PushStyleColor(ImGuiCol_WindowBg, ImVec4(0.12f, 0.12f, 0.15f, 0.95f));
-
-  ImGui::Begin("Render Mode", nullptr,
-               ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
-                   ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
-                   ImGuiWindowFlags_NoScrollbar |
-                   ImGuiWindowFlags_AlwaysAutoResize);
-
-  ImGui::PushStyleVar(ImGuiStyleVar_ItemSpacing, ImVec2(8, 0));
-  ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, 6.0f);
-
-  // Solid mode button
-  ImGui::PushStyleColor(ImGuiCol_Button, selectedRenderMode_ == 1
-                                             ? ImVec4(0.26f, 0.59f, 0.98f, 1.0f)
-                                             : ImVec4(0.2f, 0.2f, 0.25f, 1.0f));
-  if (ImGui::Button("S", ImVec2(buttonSize, buttonSize))) {
-    selectedRenderMode_ = 1;
-  }
-  if (ImGui::IsItemHovered()) {
-    ImGui::SetTooltip("Solid Mode");
-  }
-  ImGui::PopStyleColor();
-
-  ImGui::SameLine();
-
-  // Wireframe mode button
-  ImGui::PushStyleColor(ImGuiCol_Button, selectedRenderMode_ == 2
-                                             ? ImVec4(0.26f, 0.59f, 0.98f, 1.0f)
-                                             : ImVec4(0.2f, 0.2f, 0.25f, 1.0f));
-  if (ImGui::Button("W", ImVec2(buttonSize, buttonSize))) {
-    selectedRenderMode_ = 2;
-  }
-  if (ImGui::IsItemHovered()) {
-    ImGui::SetTooltip("Wireframe Mode");
-  }
-  ImGui::PopStyleColor();
-
-  ImGui::SameLine();
-
-  // Point mode button
-  ImGui::PushStyleColor(ImGuiCol_Button, selectedRenderMode_ == 3
-                                             ? ImVec4(0.26f, 0.59f, 0.98f, 1.0f)
-                                             : ImVec4(0.2f, 0.2f, 0.25f, 1.0f));
-  if (ImGui::Button("P", ImVec2(buttonSize, buttonSize))) {
-    selectedRenderMode_ = 3;
-  }
-  if (ImGui::IsItemHovered()) {
-    ImGui::SetTooltip("Point Mode");
-  }
-  ImGui::PopStyleColor();
-
-  ImGui::PopStyleVar(4);
-  ImGui::PopStyleColor();
-  ImGui::End();
-}
-
-// Additional utility function for creating styled separators
-void ImGuiLayer::StyledSeparator(const char *label) {
-  if (label) {
-    ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(0.7f, 0.7f, 0.7f, 1.0f));
-    ImGui::Text("%s", label);
-    ImGui::PopStyleColor();
-  }
-
-  ImGui::PushStyleColor(ImGuiCol_Separator, ImVec4(0.4f, 0.4f, 0.45f, 1.0f));
-  ImGui::Separator();
-  ImGui::PopStyleColor();
 }

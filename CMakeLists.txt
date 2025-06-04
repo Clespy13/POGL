@@ -36,7 +36,6 @@ set(GLFW_BUILD_EXAMPLES
     CACHE BOOL "" FORCE)
 
 add_subdirectory(vendor/imgui)
-add_subdirectory(vendor/glm)
 add_subdirectory(vendor/glfw)
 add_subdirectory(vendor/glad)
 add_subdirectory(vendor/stb)
@@ -62,4 +61,4 @@ target_include_directories(pogl PUBLIC "src" vendor/ImGuiFileDialog
                                        vendor/ImGuizmo)
 add_compile_definitions(GLFW_INCLUDE_NONE)
 
-target_link_libraries(pogl PUBLIC glfw glm::glm glad imgui stb)
+target_link_libraries(pogl PUBLIC glfw glad imgui stb)

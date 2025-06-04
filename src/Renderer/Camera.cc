@@ -1,7 +1,5 @@
 #include "Camera.hh"
-
-#define GLM_ENABLE_EXPERIMENTAL
-#include <glm/gtx/quaternion.hpp>
+#include "math/Math.hh"
 
 Camera::Camera() {
   UpdateProjection();
@@ -15,31 +13,19 @@ Camera::Camera(float fov, float aspectRatio, float nearClip, float farClip)
   UpdateView();
 }
 
-// void Camera::OnResize(float width, float height) {
-//   aspectRatio_ = width / height;
-//
-//   auto left = -aspectRatio_ * zoom_;
-//   auto right = aspectRatio_ * zoom_;
-//   auto bottom = -zoom_;
-//   auto top = zoom_;
-//
-//   projectionMatrix_ = glm::ortho(left, right, bottom, top, -1.0f, 1.0f);
-// }
-
 void Camera::UpdateProjection() {
   aspectRatio_ = viewPortWidth_ / viewPortHeight_;
   projectionMatrix_ =
-      glm::perspective(glm::radians(fov_), aspectRatio_, near_, far_);
+      math::perspective(math::radians(fov_), aspectRatio_, near_, far_);
 }
 
 void Camera::UpdateView() {
-  // m_Yaw = m_Pitch = 0.0f; // Lock the camera's rotation
   pos_ = CalculatePosition();
 
-  glm::quat orientation = getOrientation();
+  math::quat orientation = getOrientation();
   viewMatrix_ =
-      glm::translate(glm::mat4(1.0f), pos_) * glm::toMat4(orientation);
-  viewMatrix_ = glm::inverse(viewMatrix_);
+      math::translate(math::mat4(1.0f), pos_) * math::toMat4(orientation);
+  viewMatrix_ = math::inverse(viewMatrix_);
 }
 
 std::pair<float, float> Camera::PanSpeed() const {
@@ -62,42 +48,52 @@ float Camera::ZoomSpeed() const {
   return speed;
 }
 
-// void Camera::MousePan(const glm::vec2 &delta) {
-//   auto [xSpeed, ySpeed] = PanSpeed();
-//   m_FocalPoint += -GetRightDirection() * delta.x * xSpeed * m_Distance;
-//   m_FocalPoint += GetUpDirection() * delta.y * ySpeed * m_Distance;
-// }
-//
-// void Camera::MouseRotate(const glm::vec2 &delta) {
-//   float yawSign = GetUpDirection().y < 0 ? -1.0f : 1.0f;
-//   m_Yaw += yawSign * delta.x * RotationSpeed();
-//   m_Pitch += delta.y * RotationSpeed();
-// }
-//
-// void Camera::MouseZoom(float delta) {
-//   m_Distance -= delta * ZoomSpeed();
-//   if (m_Distance < 1.0f) {
-//     m_FocalPoint += GetForwardDirection();
-//     m_Distance = 1.0f;
-//   }
-// }
+void Camera::MousePan(const math::vec2 &delta) {
+  auto [xSpeed, ySpeed] = PanSpeed();
+  float panSensitivity = 0.005f;
+  focalPoint_ +=
+      -getRightDirection() * delta.x() * xSpeed * distance_ * panSensitivity;
+  focalPoint_ +=
+      getUpDirection() * delta.y() * ySpeed * distance_ * panSensitivity;
 
-glm::vec3 Camera::getUpDirection() const {
-  return glm::rotate(getOrientation(), glm::vec3(0.0f, 1.0f, 0.0f));
+  UpdateView();
 }
 
-glm::vec3 Camera::getRightDirection() const {
-  return glm::rotate(getOrientation(), glm::vec3(1.0f, 0.0f, 0.0f));
+void Camera::MouseRotate(const math::vec2 &delta) {
+  float yawSign = getUpDirection().y() < 0 ? -1.0f : 1.0f;
+  yaw_ += yawSign * delta.x() * RotationSpeed();
+  pitch_ += delta.y() * RotationSpeed();
+
+  UpdateView();
 }
 
-glm::vec3 Camera::getForwardDirection() const {
-  return glm::rotate(getOrientation(), glm::vec3(0.0f, 0.0f, -1.0f));
+void Camera::MouseZoom(float delta) {
+  float zoomSensitivity = 0.001f;
+  distance_ -= delta * ZoomSpeed();
+  if (distance_ < 1.0f) {
+    focalPoint_ += getForwardDirection() * zoomSensitivity;
+    distance_ = 1.0f;
+  }
+
+  UpdateView();
 }
 
-glm::vec3 Camera::CalculatePosition() const {
+math::vec3 Camera::getUpDirection() const {
+  return math::rotate(getOrientation(), math::vec3(0.0f, 1.0f, 0.0f));
+}
+
+math::vec3 Camera::getRightDirection() const {
+  return math::rotate(getOrientation(), math::vec3(1.0f, 0.0f, 0.0f));
+}
+
+math::vec3 Camera::getForwardDirection() const {
+  return math::rotate(getOrientation(), math::vec3(0.0f, 0.0f, -1.0f));
+}
+
+math::vec3 Camera::CalculatePosition() const {
   return focalPoint_ - getForwardDirection() * distance_;
 }
 
-glm::quat Camera::getOrientation() const {
-  return glm::quat(glm::vec3(-pitch_, -yaw_, 0.0f));
+math::quat Camera::getOrientation() const {
+  return math::quat(math::vec3(-pitch_, -yaw_, 0.0f));
 }

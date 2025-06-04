@@ -1,5 +1,6 @@
 #include "Window.hh"
 #include "Application.hh"
+#include "ImGuiLayer.hh"
 #include <GLFW/glfw3.h>
 #include <cstdlib>
 #include <glad/glad.h>
@@ -52,6 +53,7 @@ void Window::CreateWindow(int width, int height, std::string title) {
 
   glfwSetKeyCallback(m_Window, KeyCallback);
   glfwSetFramebufferSizeCallback(m_Window, WindowSizeCallback);
+  glfwSetScrollCallback(m_Window, ImGuiLayer::ScrollCallback);
 
   glViewport(0, 0, width, height);
 

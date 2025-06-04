@@ -3,7 +3,8 @@
 #include "Renderer/Shader.hh"
 #include "Renderer/VertexArray.hh"
 #include "fwd.hh"
-#include "glm/fwd.hpp"
+#include "math/Matrix.hh"
+#include "math/Quaternion.hh"
 #include <string>
 #include <vector>
 
@@ -16,41 +17,41 @@ public:
 
   bool InitObject(Shader *shader);
   void BindObject();
-  void UpdateObject(ImGuiLayer *scene);
+  void UpdateObject();
 
   inline std::string getName() { return name_; }
   inline std::vector<Vertex> getVertices() { return vertices_; }
 
-  inline glm::vec3 &getPos() { return pos_; }
-  inline glm::vec3 &getRot() { return rot_; }
-  inline glm::vec3 &getScale() { return scale_; }
-  inline glm::vec3 &getColor() { return color_; }
-  inline glm::mat4 &getTransform() { return modelMatrix_; }
+  inline math::vec3 &getPos() { return pos_; }
+  inline math::quat &getRot() { return rot_; }
+  inline math::vec3 &getScale() { return scale_; }
+  inline math::vec3 &getColor() { return color_; }
+  inline math::mat4 &getTransform() { return modelMatrix_; }
 
-  inline void setPos(glm::vec3 pos) { pos_ = pos; }
-  inline void setRot(glm::vec3 rot) { rot_ = rot; }
-  inline void addRot(glm::vec3 rot) { rot_ += rot; }
-  inline void setScale(glm::vec3 scale) { scale_ = scale; }
+  inline void setName(const std::string &name) { name_ = name; }
+  inline void setPos(const math::vec3 &pos) { pos_ = pos; }
+  inline void setRot(const math::quat &rot) { rot_ = rot; }
+  inline void setScale(const math::vec3 &scale) { scale_ = scale; }
   inline int getID() const { return objectID_; }
 
-  glm::vec3 GetAABBMin() const;
-  glm::vec3 GetAABBMax() const;
+  math::vec3 GetAABBMin() const;
+  math::vec3 GetAABBMax() const;
 
 private:
   std::string name_;
   std::vector<Vertex> vertices_ = {};
   int objectID_ = 0;
 
-  glm::vec3 color_ = {1.0f, 0, 0};
-  glm::vec3 pos_ = {0, 0, 0};
-  glm::vec3 rot_ = {0, 0, 0};
-  glm::vec3 scale_ = {1.0f, 1.0f, 1.0f};
+  math::vec3 color_ = {1.0f, 0, 0};
+  math::vec3 pos_ = {0, 0, 0};
+  math::quat rot_ = {1.0, 0, 0, 0};
+  math::vec3 scale_ = {1.0f, 1.0f, 1.0f};
 
   VertexArray *vao_;
   Shader *shader_;
   bool isInit_ = false;
 
-  glm::vec3 localAABBMin_; // AABB in model space
-  glm::vec3 localAABBMax_;
-  glm::mat4 modelMatrix_; // World transform
+  math::vec3 localAABBMin_; // AABB in model space
+  math::vec3 localAABBMax_;
+  math::mat4 modelMatrix_; // World transform
 };

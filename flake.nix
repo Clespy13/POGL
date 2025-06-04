@@ -49,7 +49,6 @@
                 libGLU
                 imgui
                 glfw
-                glm
                 xorg.libX11
                 xorg.libXrandr
                 xorg.libXinerama

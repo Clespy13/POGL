@@ -3,7 +3,6 @@
 #include "Object.hh"
 #include "fwd.hh"
 #include <filesystem>
-#include <glm/glm.hpp>
 #include <vector>
 
 namespace fs = std::filesystem;

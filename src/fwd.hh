@@ -1,10 +1,10 @@
 #pragma once
 
-#include <glm/glm.hpp>
+#include "math/Vector.hh"
 
 struct Vertex {
-  glm::vec3 position;
-  glm::vec3 color;
-  glm::vec2 texCoord;
-  glm::vec3 normal;
+  math::vec3 position;
+  math::vec3 color;
+  math::vec2 texCoord;
+  math::vec3 normal;
 };
