@@ -4,6 +4,7 @@
 #include "ECS/components.hh"
 #include "ECS/core.hh"
 #include "ECS/types.hh"
+#include "GLFW/glfw3.h"
 #include "ImGuiFileDialog.h"
 #include "ImGuizmo/ImGuizmo.h"
 #include "Object.hh"
@@ -139,11 +140,6 @@ void ImGuiLayer::OnUpdate() {
 
   // Render objects
   systemManager_->UpdateAllSystems(1.0f);
-  // for (auto obj : objects_) {
-  //   obj->InitObject(shader_);
-  //   obj->UpdateObject();
-  //   glDrawArrays(GL_TRIANGLES, 0, obj->getVertices().size());
-  // }
 
   HandleViewportInput();
   fbo_->Unbind();
@@ -223,7 +219,9 @@ void ImGuiLayer::RenderMainMenuBar() {
       if (ImGui::MenuItem("Save Scene", "Ctrl+S")) { /* TODO: Implement */
       }
       ImGui::Separator();
-      if (ImGui::MenuItem("Exit", "Alt+F4")) { /* TODO: Implement */
+      if (ImGui::MenuItem("Exit", "Alt+F4")) {
+        glfwSetWindowShouldClose(Application::getInstance()->getNativeWindow(),
+                                 true);
       }
       ImGui::EndMenu();
     }
@@ -527,8 +525,23 @@ void ImGuiLayer::RenderProjectPanel() {
     if (ImGuiFileDialog::Instance()->IsOk()) {
       std::string filePathName = ImGuiFileDialog::Instance()->GetFilePathName();
       try {
-        // Object *object = ObjectReader::readObject(filePathName.c_str());
-        // addObject(object);
+        std::pair<std::string, std::vector<Vertex>> data =
+            ObjectReader::readObject(filePathName.c_str());
+
+        entity::Entity entity = CreateEntity();
+        componentManager_->getComponent<entity::TagComponent>(entity).tag =
+            GenerateUniqueName(data.first);
+
+        componentManager_->AddComponent(entity, entity::RenderableComponent());
+        componentManager_->AddComponent(entity,
+                                        entity::MeshComponent(data.second));
+
+        entity::MaterialComponent mat = entity::MaterialComponent();
+        mat.shader = a; // new Shader("assets/shader.vs", "assets/shader.fs");
+        componentManager_->AddComponent(entity, mat);
+
+        transformSystem_->entities.insert(entity);
+        renderSystem_->entities.insert(entity);
       } catch (std::runtime_error &e) {
         ImGui::Text("Error: %s", e.what());
       }

@@ -4,11 +4,11 @@
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
-std::vector<Vertex> ObjectReader::vertices_ = {};
-
-Object *ObjectReader::readObject(const fs::path &filePath) {
+std::pair<std::string, std::vector<Vertex>>
+ObjectReader::readObject(const fs::path &filePath) {
   if (!fs::exists(filePath)) {
     throw std::runtime_error("File does not exist: " + filePath.string());
   }
@@ -18,7 +18,7 @@ Object *ObjectReader::readObject(const fs::path &filePath) {
     throw std::runtime_error("Failed to open file: " + filePath.string());
   }
 
-  vertices_.clear();
+  std::vector<Vertex> vertices;
 
   std::string line;
 
@@ -78,7 +78,7 @@ Object *ObjectReader::readObject(const fs::path &filePath) {
         if (indices.size() > 2 && indices[2] > 0)
           vertex.normal = tempNormals[indices[2] - 1];
 
-        vertices_.push_back(vertex);
+        vertices.push_back(vertex);
       }
     }
   }
@@ -88,6 +88,6 @@ Object *ObjectReader::readObject(const fs::path &filePath) {
 
   fileStream.close();
 
-  return nullptr;
+  return std::make_pair(name, vertices);
   // return new Object(name, vertices_);
 }
