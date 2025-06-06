@@ -71,12 +71,6 @@ void ImGuiLayer::setupSystems() {
       componentManager_.get());
   renderSystem_ = systemManager_->RegisterSystem<entity::RenderSystem>(
       componentManager_.get());
-
-  // // Initialize systems with component manager
-  // transformSystem_ =
-  //     std::make_shared<entity::TransformSystem>(componentManager_.get());
-  // renderSystem_ =
-  //     std::make_shared<entity::RenderSystem>(componentManager_.get());
 }
 
 void ImGuiLayer::OnAttach() {
@@ -90,8 +84,6 @@ void ImGuiLayer::OnAttach() {
   specs.Height = window->getHeight();
   fbo_ = new FrameBuffer(specs);
   camera_ = new Camera();
-
-  // objects_.emplace_back(ObjectReader::readObject("assets/test.obj"));
 }
 
 void ImGuiLayer::ScrollCallback(GLFWwindow *, double xoffset, double yoffset) {
@@ -171,7 +163,7 @@ void ImGuiLayer::HandleViewportInput() {
   if (mouseX >= 0 && mouseY >= 0 && mouseX <= (int)viewportSize.x() &&
       mouseY <= (int)viewportSize.y()) {
     int pixelData = fbo_->ReadPixel(1, mouseX, mouseY);
-    hoveredEntity_ = pixelData == -1 ? -1 : entity::Entity(pixelData);
+    hoveredEntity_ = pixelData == -1 ? 0 : entity::Entity(pixelData);
   }
 
   bool validation =
@@ -458,7 +450,7 @@ void ImGuiLayer::RenderHierarchyPanel() {
 void ImGuiLayer::RenderInspectorPanel() {
   ImGui::Begin("Inspector", &showInspector_);
 
-  if (selectedEntity_ != -1) {
+  if (selectedEntity_) {
     static char nameBuffer[256];
     auto &tag =
         componentManager_->getComponent<entity::TagComponent>(selectedEntity_);
@@ -591,8 +583,11 @@ void ImGuiLayer::RenderStatsPanel() {
   ImGui::Begin("Stats", &showStats_);
 
   int i = 0;
-  // std::for_each(objects_.begin(), objects_.end(),
-  //               [&](Object *obj) { i += obj->getVertices().size(); });
+  auto ents = renderSystem_->entities;
+  std::for_each(ents.begin(), ents.end(), [&](entity::Entity ent) {
+    i += componentManager_->getComponent<entity::MeshComponent>(ent)
+             .vertices.size();
+  });
 
   ImGuiIO &io = ImGui::GetIO();
   ImGui::Text("FPS: %.1f (%.3f ms)", io.Framerate, 1000.0f / io.Framerate);
@@ -647,40 +642,26 @@ void ImGuiLayer::RenderSceneViewport() {
 // }
 
 void ImGuiLayer::RenderGizmos() {
-  // if (!selectedObject_)
-  //   return;
+  if (!selectedEntity_)
+    return;
 
-  // ImGuizmo::SetOrthographic(false);
-  // ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
+  ImGuizmo::SetOrthographic(false);
+  ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
 
-  // ImVec2 windowPos = ImGui::GetWindowPos();
-  // ImVec2 windowSize = ImGui::GetWindowSize();
-  // ImGuizmo::SetRect(windowPos.x, windowPos.y, windowSize.x, windowSize.y);
+  ImVec2 windowPos = ImGui::GetWindowPos();
+  ImVec2 windowSize = ImGui::GetWindowSize();
+  ImGuizmo::SetRect(windowPos.x, windowPos.y, windowSize.x, windowSize.y);
 
-  // const math::mat4 cameraProjection = camera_->getProjectionMatrix();
-  // const math::mat4 cameraView = camera_->getViewMatrix();
-  // math::mat4 transform = selectedObject_->getTransform();
+  const math::mat4 cameraProjection = camera_->getProjectionMatrix();
+  const math::mat4 cameraView = camera_->getViewMatrix();
+  auto &transfromComp =
+      componentManager_->getComponent<entity::TransformComponent>(
+          selectedEntity_);
+  math::mat4 &transform = transfromComp.worldMatrix;
 
-  // bool wasManipulated =
-  //     ImGuizmo::Manipulate(math::ptr(cameraView),
-  //     math::ptr(cameraProjection),
-  //                          (ImGuizmo::OPERATION)operationType_,
-  //                          ImGuizmo::LOCAL, math::ptr(transform));
-
-  // if (wasManipulated) {
-  //   math::vec3 newPosition, newScale;
-  //   math::quat newRotation;
-
-  //   math::decomposeTransform(transform, newPosition, newRotation, newScale);
-
-  //   if ((newRotation * selectedObject_->getRot().conjugate()).w < 0.0f) {
-  //     newRotation = -newRotation;
-  //   }
-
-  //   selectedObject_->setPos(newPosition);
-  //   // selectedObject_->setRot(newRotation);
-  //   selectedObject_->setScale(newScale);
-  // }
+  ImGuizmo::Manipulate(math::ptr(cameraView), math::ptr(cameraProjection),
+                       (ImGuizmo::OPERATION)operationType_, ImGuizmo::LOCAL,
+                       math::ptr(transform));
 }
 
 void ImGuiLayer::RenderViewportControls() {

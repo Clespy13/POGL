@@ -63,7 +63,7 @@ struct TagComponent {
 
 struct IDComponent {
   int id;
-  static inline int nextID = 0;
+  static inline int nextID = 1;
 
   IDComponent() : id(nextID - 5000) { nextID++; }
   IDComponent(int customID) : id(customID) {}

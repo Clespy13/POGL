@@ -78,8 +78,8 @@ private:
 
   bool viewportHovered_ = false;
   bool guizmoHovered_ = false;
-  entity::Entity hoveredEntity_ = -1;
-  entity::Entity selectedEntity_ = -1;
+  entity::Entity hoveredEntity_ = 0;
+  entity::Entity selectedEntity_ = 0;
 
   math::vec2 viewportSize_ = {0, 0};
   math::vec2 viewportBounds_[2];
