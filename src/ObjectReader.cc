@@ -7,7 +7,6 @@
 #include <vector>
 
 std::vector<Vertex> ObjectReader::vertices_ = {};
-int ObjectReader::id = 0;
 
 Object *ObjectReader::readObject(const fs::path &filePath) {
   if (!fs::exists(filePath)) {
@@ -89,6 +88,6 @@ Object *ObjectReader::readObject(const fs::path &filePath) {
 
   fileStream.close();
 
-  id++;
-  return new Object(name, vertices_, id);
+  return nullptr;
+  // return new Object(name, vertices_);
 }

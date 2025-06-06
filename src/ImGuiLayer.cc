@@ -1,19 +1,27 @@
 #include "ImGuiLayer.hh"
 #include "Application.hh"
 
+#include "ECS/components.hh"
+#include "ECS/core.hh"
+#include "ECS/types.hh"
+#include "ImGuiFileDialog.h"
 #include "ImGuizmo/ImGuizmo.h"
+#include "Object.hh"
 #include "ObjectReader.hh"
 #include "Renderer/Camera.hh"
 #include "Renderer/FrameBuffer.hh"
+#include "Renderer/Renderer.hh"
 #include "Renderer/Shader.hh"
 #include "math/Math.hh"
-#include <GL/gl.h>
 #include <algorithm>
 
 #include <imgui.h>
 #include <imgui/backends/imgui_impl_glfw.h>
 #include <imgui/backends/imgui_impl_opengl3.h>
 #include <iostream>
+#include <iterator>
+
+Shader *a = nullptr;
 
 ImGuiLayer::ImGuiLayer() {
   ImGui::CreateContext();
@@ -37,6 +45,38 @@ ImGuiLayer::ImGuiLayer() {
   showInspector_ = true;
   showHierarchy_ = true;
   showProject_ = true;
+
+  entityManager_ = std::make_unique<entity::EntityManager>();
+  componentManager_ = std::make_unique<entity::ComponentManager>();
+  systemManager_ = std::make_unique<entity::SystemManager>();
+
+  registerComponents();
+  setupSystems();
+  a = new Shader("assets/shader.vs", "assets/shader.fs");
+}
+
+void ImGuiLayer::registerComponents() {
+  componentManager_->RegisterComponent<entity::TransformComponent>();
+  componentManager_->RegisterComponent<entity::RenderableComponent>();
+  componentManager_->RegisterComponent<entity::MeshComponent>();
+  componentManager_->RegisterComponent<entity::MaterialComponent>();
+  componentManager_->RegisterComponent<entity::IDComponent>();
+  componentManager_->RegisterComponent<entity::TagComponent>();
+  componentManager_->RegisterComponent<entity::LightComponent>();
+  componentManager_->RegisterComponent<entity::HierarchyComponent>();
+}
+
+void ImGuiLayer::setupSystems() {
+  transformSystem_ = systemManager_->RegisterSystem<entity::TransformSystem>(
+      componentManager_.get());
+  renderSystem_ = systemManager_->RegisterSystem<entity::RenderSystem>(
+      componentManager_.get());
+
+  // // Initialize systems with component manager
+  // transformSystem_ =
+  //     std::make_shared<entity::TransformSystem>(componentManager_.get());
+  // renderSystem_ =
+  //     std::make_shared<entity::RenderSystem>(componentManager_.get());
 }
 
 void ImGuiLayer::OnAttach() {
@@ -51,7 +91,7 @@ void ImGuiLayer::OnAttach() {
   fbo_ = new FrameBuffer(specs);
   camera_ = new Camera();
 
-  objects_.emplace_back(ObjectReader::readObject("assets/test.obj"));
+  // objects_.emplace_back(ObjectReader::readObject("assets/test.obj"));
 }
 
 void ImGuiLayer::ScrollCallback(GLFWwindow *, double xoffset, double yoffset) {
@@ -97,20 +137,21 @@ void ImGuiLayer::OnUpdate() {
   glUniformMatrix4fv(projectionLoc, 1, GL_FALSE,
                      math::ptr(camera_->getProjectionMatrix()));
 
-  unsigned int lightDir =
-      glGetUniformLocation(shader_->getID(), "lightDirection");
-  glUniform3f(lightDir, -1, -1, -1);
+  // unsigned int lightDir =
+  //     glGetUniformLocation(shader_->getID(), "lightDirection");
+  // glUniform3f(lightDir, -1, -1, -1);
 
-  unsigned int lightColor =
-      glGetUniformLocation(shader_->getID(), "lightColor");
-  glUniform3f(lightColor, 1, 1, 1);
+  // unsigned int lightColor =
+  //     glGetUniformLocation(shader_->getID(), "lightColor");
+  // glUniform3f(lightColor, 1, 1, 1);
 
   // Render objects
-  for (auto obj : objects_) {
-    obj->InitObject(shader_);
-    obj->UpdateObject();
-    glDrawArrays(GL_TRIANGLES, 0, obj->getVertices().size());
-  }
+  systemManager_->UpdateAllSystems(1.0f);
+  // for (auto obj : objects_) {
+  //   obj->InitObject(shader_);
+  //   obj->UpdateObject();
+  //   glDrawArrays(GL_TRIANGLES, 0, obj->getVertices().size());
+  // }
 
   HandleViewportInput();
   fbo_->Unbind();
@@ -130,22 +171,14 @@ void ImGuiLayer::HandleViewportInput() {
   if (mouseX >= 0 && mouseY >= 0 && mouseX <= (int)viewportSize.x() &&
       mouseY <= (int)viewportSize.y()) {
     int pixelData = fbo_->ReadPixel(1, mouseX, mouseY);
-    hoveredObject_ = nullptr;
-
-    if (pixelData != -1) {
-      auto find = std::find_if(objects_.begin(), objects_.end(), [&](auto obj) {
-        return obj->getID() == pixelData;
-      });
-      if (find != objects_.end())
-        hoveredObject_ = *find;
-    }
+    hoveredEntity_ = pixelData == -1 ? -1 : entity::Entity(pixelData);
   }
 
   bool validation =
       viewportHovered_ && !ImGuizmo::IsOver() && !ImGuizmo::IsUsing();
 
   if (ImGui::IsMouseClicked(0) && validation) {
-    selectedObject_ = hoveredObject_;
+    selectedEntity_ = hoveredEntity_;
   }
 
   if (ImGui::IsMouseDown(0) && validation) {
@@ -215,17 +248,86 @@ void ImGuiLayer::RenderMainMenuBar() {
     }
 
     if (ImGui::BeginMenu("GameObject")) {
-      if (ImGui::MenuItem("Create Empty")) { /* TODO: Implement */
+      if (ImGui::MenuItem("Create Empty")) {
+        CreateEntity();
       }
       ImGui::Separator();
       if (ImGui::BeginMenu("3D Object")) {
-        if (ImGui::MenuItem("Cube")) { /* TODO: Implement */
+        if (ImGui::MenuItem("Cube")) {
+          entity::Entity entity = CreateEntity();
+
+          componentManager_->getComponent<entity::TagComponent>(entity).tag =
+              GenerateUniqueName("Cube");
+
+          componentManager_->AddComponent(entity,
+                                          entity::RenderableComponent());
+          entity::MeshComponent mesh =
+              entity::MeshComponent(Renderer::DrawCube(2));
+          componentManager_->AddComponent(entity, mesh);
+
+          entity::MaterialComponent mat = entity::MaterialComponent();
+          mat.shader = a;
+          componentManager_->AddComponent(entity, mat);
+
+          transformSystem_->entities.insert(entity);
+          renderSystem_->entities.insert(entity);
         }
-        if (ImGui::MenuItem("Sphere")) { /* TODO: Implement */
+        if (ImGui::MenuItem("Sphere")) {
+          entity::Entity entity = CreateEntity();
+
+          componentManager_->getComponent<entity::TagComponent>(entity).tag =
+              GenerateUniqueName("Sphere");
+
+          componentManager_->AddComponent(entity,
+                                          entity::RenderableComponent());
+          entity::MeshComponent mesh =
+              entity::MeshComponent(Renderer::DrawSphere(2, 32, 32));
+          componentManager_->AddComponent(entity, mesh);
+
+          entity::MaterialComponent mat = entity::MaterialComponent();
+          mat.shader = a; // new Shader("assets/shader.vs", "assets/shader.fs");
+          componentManager_->AddComponent(entity, mat);
+
+          transformSystem_->entities.insert(entity);
+          renderSystem_->entities.insert(entity);
         }
-        if (ImGui::MenuItem("Cylinder")) { /* TODO: Implement */
+        if (ImGui::MenuItem("Cylinder")) {
+          entity::Entity entity = CreateEntity();
+
+          componentManager_->getComponent<entity::TagComponent>(entity).tag =
+              GenerateUniqueName("Cylinder");
+
+          componentManager_->AddComponent(entity,
+                                          entity::RenderableComponent());
+          entity::MeshComponent mesh =
+              entity::MeshComponent(Renderer::DrawCylinder(5, 2, 20));
+          componentManager_->AddComponent(entity, mesh);
+
+          entity::MaterialComponent mat = entity::MaterialComponent();
+          mat.shader = a; // new Shader("assets/shader.vs", "assets/shader.fs");
+          componentManager_->AddComponent(entity, mat);
+
+          transformSystem_->entities.insert(entity);
+          renderSystem_->entities.insert(entity);
         }
-        if (ImGui::MenuItem("Plane")) { /* TODO: Implement */
+        if (ImGui::MenuItem("Plane")) {
+          entity::Entity entity = CreateEntity();
+
+          componentManager_->getComponent<entity::TagComponent>(entity).tag =
+              GenerateUniqueName("Plane");
+
+          componentManager_->AddComponent(entity,
+                                          entity::RenderableComponent());
+          entity::MeshComponent mesh =
+              entity::MeshComponent(Renderer::DrawPlane(2, 2));
+          componentManager_->AddComponent(entity, mesh);
+
+          entity::MaterialComponent mat = entity::MaterialComponent();
+          mat.shader = a; // new Shader("assets/shader.vs", "assets/shader.fs");
+          componentManager_->AddComponent(entity, mat);
+
+          transformSystem_->entities.insert(entity);
+          renderSystem_->entities.insert(entity);
         }
         ImGui::EndMenu();
       }
@@ -259,13 +361,13 @@ void ImGuiLayer::RenderMainMenuBar() {
                           isPlayMode_ ? ImVec4(0.2f, 0.7f, 0.2f, 1.0f)
                                       : ImVec4(0.3f, 0.3f, 0.3f, 1.0f));
 
-    if (ImGui::Button(isPlayMode_ ? "■ Stop" : "▶ Play", ImVec2(50, 0))) {
+    if (ImGui::Button(isPlayMode_ ? "Stop" : "Play", ImVec2(50, 0))) {
       isPlayMode_ = !isPlayMode_;
     }
     ImGui::PopStyleColor();
 
     ImGui::SameLine();
-    if (ImGui::Button("⏸ Pause", ImVec2(50, 0))) {
+    if (ImGui::Button("Pause", ImVec2(50, 0))) {
       // TODO: Implement pause
     }
 
@@ -294,7 +396,8 @@ void ImGuiLayer::SetupDockspace() {
   ImGui::PopStyleVar(3);
 
   ImGuiID dockspaceId = ImGui::GetID("MyDockSpace");
-  ImGui::DockSpace(dockspaceId, ImVec2(0.0f, 0.0f), ImGuiDockNodeFlags_None);
+  ImGui::DockSpace(dockspaceId, ImVec2(0.0f, 0.0f),
+                   ImGuiDockNodeFlags_PassthruCentralNode);
 
   ImGui::End();
 }
@@ -310,35 +413,34 @@ void ImGuiLayer::RenderHierarchyPanel() {
 
   ImGui::Separator();
 
-  // Scene tree
   if (ImGui::TreeNodeEx("Scene", ImGuiTreeNodeFlags_DefaultOpen |
                                      ImGuiTreeNodeFlags_FramePadding)) {
-    for (auto &obj : objects_) {
+    auto system = systemManager_->GetSystem<entity::TransformSystem>();
+    for (auto entity : system->entities) {
       ImGuiTreeNodeFlags nodeFlags =
           ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_FramePadding;
 
-      if (selectedObject_ == obj) {
+      if (selectedEntity_ == entity) {
         nodeFlags |= ImGuiTreeNodeFlags_Selected;
       }
 
-      bool nodeOpen = ImGui::TreeNodeEx(obj->getName().c_str(), nodeFlags);
+      auto tag = componentManager_->getComponent<entity::TagComponent>(entity);
+      bool nodeOpen = ImGui::TreeNodeEx(tag.tag.c_str(), nodeFlags);
 
       if (ImGui::IsItemClicked()) {
-        selectedObject_ = obj;
+        selectedEntity_ = entity;
       }
 
-      // Context menu
-      if (ImGui::BeginPopupContextItem()) {
+      if (ImGui::BeginPopupContextItem("##Item")) {
         if (ImGui::MenuItem("Delete")) {
-          if (selectedObject_ == obj)
-            selectedObject_ = nullptr;
-          popObject(obj);
+          if (selectedEntity_ == entity)
+            selectedEntity_ = -1;
+          DeleteEntity(entity);
         }
         if (ImGui::MenuItem("Duplicate")) {
-          // TODO: Duplicate object
-        }
-        if (ImGui::MenuItem("Rename")) {
-          // TODO: Rename object
+          auto ent = duplicateEntity(selectedEntity_);
+          transformSystem_->entities.insert(ent);
+          renderSystem_->entities.insert(ent);
         }
         ImGui::EndPopup();
       }
@@ -356,39 +458,45 @@ void ImGuiLayer::RenderHierarchyPanel() {
 void ImGuiLayer::RenderInspectorPanel() {
   ImGui::Begin("Inspector", &showInspector_);
 
-  if (selectedObject_) {
-    // Object name
+  if (selectedEntity_ != -1) {
     static char nameBuffer[256];
-    strcpy(nameBuffer, selectedObject_->getName().c_str());
+    auto &tag =
+        componentManager_->getComponent<entity::TagComponent>(selectedEntity_);
+    strcpy(nameBuffer, tag.tag.c_str());
     if (ImGui::InputText("Name", nameBuffer, sizeof(nameBuffer))) {
-      selectedObject_->setName(std::string(nameBuffer));
+      tag.tag = std::string(nameBuffer);
     }
 
     ImGui::Separator();
 
-    // Transform component
     if (ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen)) {
-      math::vec3 &pos = selectedObject_->getPos();
-      math::quat &rot = selectedObject_->getRot();
+      auto &transform =
+          componentManager_->getComponent<entity::TransformComponent>(
+              selectedEntity_);
+      math::vec3 &pos = transform.position;
+      math::quat &rot = transform.rotation;
       math::vec3 rotation = {rot.x, rot.y, rot.z};
-      math::vec3 &scale = selectedObject_->getScale();
+      math::vec3 &scale = transform.scale;
 
-      ImGui::DragFloat3("Position", math::ptr(pos), 0.1f);
+      if (ImGui::DragFloat3("Position", math::ptr(pos), 0.1f))
+        transform.isDirty = true;
       if (ImGui::DragFloat3("Rotation", math::ptr(rotation), 0.1f)) {
-        selectedObject_->setRot(
-            {rot.w, rotation.x(), rotation.y(), rotation.z()});
+        transform.isDirty = true;
+        transform.rotation = {rot.w, rotation.x(), rotation.y(), rotation.z()};
       }
-      ImGui::DragFloat3("Scale", math::ptr(scale), 0.1f, 0.01f);
+      if (ImGui::DragFloat3("Scale", math::ptr(scale), 0.1f, 0.01f))
+        transform.isDirty = true;
     }
 
-    // Renderer component
     if (ImGui::CollapsingHeader("Mesh Renderer",
                                 ImGuiTreeNodeFlags_DefaultOpen)) {
-      math::vec3 &color = selectedObject_->getColor();
+      auto &render =
+          componentManager_->getComponent<entity::RenderableComponent>(
+              selectedEntity_);
+      math::vec3 &color = render.color;
       ImGui::ColorEdit3("Color", math::ptr(color));
     }
 
-    // Add Component button
     ImGui::Separator();
     if (ImGui::Button("Add Component", ImVec2(-1, 0))) {
       ImGui::OpenPopup("AddComponentPopup");
@@ -416,43 +524,24 @@ void ImGuiLayer::RenderInspectorPanel() {
 void ImGuiLayer::RenderProjectPanel() {
   ImGui::Begin("Project", &showProject_);
 
-  // Toolbar
-  if (ImGui::Button("Import")) { /* TODO: Import assets */
-  }
-  ImGui::SameLine();
-  if (ImGui::Button("Create")) {
-    ImGui::OpenPopup("CreateAssetPopup");
-  }
-
-  if (ImGui::BeginPopup("CreateAssetPopup")) {
-    if (ImGui::MenuItem("Folder")) { /* TODO */
-    }
-    if (ImGui::MenuItem("Material")) { /* TODO */
-    }
-    if (ImGui::MenuItem("Script")) { /* TODO */
-    }
-    ImGui::EndPopup();
+  if (ImGui::Button("Import")) {
+    IGFD::FileDialogConfig config;
+    config.path = ".";
+    ImGuiFileDialog::Instance()->OpenDialog("ChooseFileDlgKey", "Choose File",
+                                            ".obj,.json,.txt", config);
   }
 
-  ImGui::Separator();
-
-  // Asset browser
-  static int selectedAsset = -1;
-
-  // Example assets (you'd load these from your project folder)
-  const char *assets[] = {"📁 Materials", "📁 Models",    "📁 Textures",
-                          "📁 Scripts",   "🎯 shader.vs", "🎯 shader.fs"};
-
-  for (int i = 0; i < IM_ARRAYSIZE(assets); i++) {
-    if (ImGui::Selectable(assets[i], selectedAsset == i)) {
-      selectedAsset = i;
+  if (ImGuiFileDialog::Instance()->Display("ChooseFileDlgKey")) {
+    if (ImGuiFileDialog::Instance()->IsOk()) {
+      std::string filePathName = ImGuiFileDialog::Instance()->GetFilePathName();
+      try {
+        // Object *object = ObjectReader::readObject(filePathName.c_str());
+        // addObject(object);
+      } catch (std::runtime_error &e) {
+        ImGui::Text("Error: %s", e.what());
+      }
     }
-
-    if (ImGui::BeginDragDropSource()) {
-      ImGui::SetDragDropPayload("ASSET", &i, sizeof(int));
-      ImGui::Text("Dragging %s", assets[i]);
-      ImGui::EndDragDropSource();
-    }
+    ImGuiFileDialog::Instance()->Close();
   }
 
   ImGui::End();
@@ -502,12 +591,12 @@ void ImGuiLayer::RenderStatsPanel() {
   ImGui::Begin("Stats", &showStats_);
 
   int i = 0;
-  std::for_each(objects_.begin(), objects_.end(),
-                [&](Object *obj) { i += obj->getVertices().size(); });
+  // std::for_each(objects_.begin(), objects_.end(),
+  //               [&](Object *obj) { i += obj->getVertices().size(); });
 
   ImGuiIO &io = ImGui::GetIO();
   ImGui::Text("FPS: %.1f (%.3f ms)", io.Framerate, 1000.0f / io.Framerate);
-  ImGui::Text("Objects: %d", (int)objects_.size());
+  ImGui::Text("Objects: %d", entityManager_->getLivingEntityCount());
   ImGui::Text("Vertices: %d", i);
 
   ImGui::Separator();
@@ -534,15 +623,12 @@ void ImGuiLayer::RenderSceneViewport() {
   ImVec2 imguiViewportSize = ImGui::GetContentRegionAvail();
   viewportSize_ = {imguiViewportSize.x, imguiViewportSize.y};
 
-  // Render viewport
   auto textureID = fbo_->GetColorTextureID();
   ImGui::Image((ImTextureID)textureID, imguiViewportSize, ImVec2(0, 1),
                ImVec2(1, 0));
 
-  // Gizmos
   RenderGizmos();
 
-  // Viewport controls overlay
   RenderViewportControls();
 
   ImGui::End();
@@ -561,48 +647,46 @@ void ImGuiLayer::RenderSceneViewport() {
 // }
 
 void ImGuiLayer::RenderGizmos() {
-  if (selectedObject_) {
-    ImGuizmo::SetOrthographic(false);
-    ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
+  // if (!selectedObject_)
+  //   return;
 
-    ImVec2 windowPos = ImGui::GetWindowPos();
-    ImVec2 windowSize = ImGui::GetWindowSize();
-    ImGuizmo::SetRect(windowPos.x, windowPos.y, windowSize.x, windowSize.y);
+  // ImGuizmo::SetOrthographic(false);
+  // ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
 
-    const math::mat4 cameraProjection = camera_->getProjectionMatrix();
-    const math::mat4 cameraView = camera_->getViewMatrix();
-    math::mat4 transform = selectedObject_->getTransform();
+  // ImVec2 windowPos = ImGui::GetWindowPos();
+  // ImVec2 windowSize = ImGui::GetWindowSize();
+  // ImGuizmo::SetRect(windowPos.x, windowPos.y, windowSize.x, windowSize.y);
 
-    bool wasManipulated =
-        ImGuizmo::Manipulate(math::ptr(cameraView), math::ptr(cameraProjection),
-                             (ImGuizmo::OPERATION)operationType_,
-                             ImGuizmo::LOCAL, math::ptr(transform));
+  // const math::mat4 cameraProjection = camera_->getProjectionMatrix();
+  // const math::mat4 cameraView = camera_->getViewMatrix();
+  // math::mat4 transform = selectedObject_->getTransform();
 
-    if (wasManipulated) {
-      math::quat previous_quat = selectedObject_->getRot();
-      math::vec3 translation, scale;
-      math::quat rotation;
-      math::decomposeTransform(transform, translation, rotation, scale);
+  // bool wasManipulated =
+  //     ImGuizmo::Manipulate(math::ptr(cameraView),
+  //     math::ptr(cameraProjection),
+  //                          (ImGuizmo::OPERATION)operationType_,
+  //                          ImGuizmo::LOCAL, math::ptr(transform));
 
-      if (dot(rotation, previous_quat) < 0) {
-        rotation =
-            math::quat(-rotation.w, -rotation.x, -rotation.y, -rotation.z);
-      }
+  // if (wasManipulated) {
+  //   math::vec3 newPosition, newScale;
+  //   math::quat newRotation;
 
-      std::cout << rotation << std::endl;
+  //   math::decomposeTransform(transform, newPosition, newRotation, newScale);
 
-      selectedObject_->setPos(translation);
-      selectedObject_->setScale(scale);
-      selectedObject_->setRot(rotation);
-    }
-  }
+  //   if ((newRotation * selectedObject_->getRot().conjugate()).w < 0.0f) {
+  //     newRotation = -newRotation;
+  //   }
+
+  //   selectedObject_->setPos(newPosition);
+  //   // selectedObject_->setRot(newRotation);
+  //   selectedObject_->setScale(newScale);
+  // }
 }
 
 void ImGuiLayer::RenderViewportControls() {
   ImVec2 windowPos = ImGui::GetWindowPos();
   ImVec2 windowSize = ImGui::GetWindowSize();
 
-  // Gizmo mode buttons (top-left)
   ImGui::SetNextWindowPos(ImVec2(windowPos.x + 10, windowPos.y + 10));
   ImGui::SetNextWindowBgAlpha(0.8f);
 
@@ -626,7 +710,6 @@ void ImGuiLayer::RenderViewportControls() {
   }
   ImGui::End();
 
-  // Render mode buttons (top-right)
   ImGui::SetNextWindowPos(
       ImVec2(windowPos.x + windowSize.x - 120, windowPos.y + 10));
   ImGui::SetNextWindowBgAlpha(0.8f);
@@ -688,7 +771,6 @@ void ImGuiLayer::End() {
   auto window = Application::getInstance()->getWindow();
   io.DisplaySize = ImVec2(window->getWidth(), window->getHeight());
 
-  // Rendering
   ImGui::Render();
   ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 

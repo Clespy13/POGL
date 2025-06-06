@@ -15,25 +15,42 @@ public:
       : w(scalar), x(v.x()), y(v.y()), z(v.z()) {}
 
   quat(const vec3 &euler) {
-    float roll = euler.z();  // Z-axis rotation
-    float pitch = euler.x(); // X-axis rotation
-    float yaw = euler.y();   // Y-axis rotation
+    float roll = euler.x();  // X axis (roll)
+    float pitch = euler.y(); // Y axis (pitch)
+    float yaw = euler.z();   // Z axis (yaw)
 
-    float cr = cos(roll * 0.5f);
-    float sr = sin(roll * 0.5f);
-    float cp = cos(pitch * 0.5f);
-    float sp = sin(pitch * 0.5f);
     float cy = cos(yaw * 0.5f);
     float sy = sin(yaw * 0.5f);
+    float cp = cos(pitch * 0.5f);
+    float sp = sin(pitch * 0.5f);
+    float cr = cos(roll * 0.5f);
+    float sr = sin(roll * 0.5f);
 
-    // ZYX order quaternion multiplication
     w = cr * cp * cy + sr * sp * sy;
     x = sr * cp * cy - cr * sp * sy;
     y = cr * sp * cy + sr * cp * sy;
     z = cr * cp * sy - sr * sp * cy;
 
-    // Normalize to ensure unit quaternion
     normalize();
+    // float roll = euler.z();  // Z-axis rotation
+    // float pitch = euler.x(); // X-axis rotation
+    // float yaw = euler.y();   // Y-axis rotation
+
+    // float cr = cos(roll * 0.5f);
+    // float sr = sin(roll * 0.5f);
+    // float cp = cos(pitch * 0.5f);
+    // float sp = sin(pitch * 0.5f);
+    // float cy = cos(yaw * 0.5f);
+    // float sy = sin(yaw * 0.5f);
+
+    // // ZYX order quaternion multiplication
+    // w = cr * cp * cy + sr * sp * sy;
+    // x = sr * cp * cy - cr * sp * sy;
+    // y = cr * sp * cy + sr * cp * sy;
+    // z = cr * cp * sy - sr * sp * cy;
+
+    // // Normalize to ensure unit quaternion
+    // normalize();
   }
 
   float &operator[](int index) {
@@ -114,6 +131,18 @@ public:
     float lenSq = lengthSquared();
     return std::abs(lenSq - 1.0f) < tolerance;
   }
+
+  float squaredNorm() const { return w * w + x * x + y * y + z * z; }
 };
+
+inline quat operator-(const quat &a, const quat &b) {
+  return quat(a.w - b.w, a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+inline quat operator+(const quat &a, const quat &b) {
+  return quat(a.w + b.w, a.x + b.x, a.y + b.y, a.z + b.z);
+}
+
+inline quat operator-(const quat &q) { return quat(-q.w, -q.x, -q.y, -q.z); }
 
 } // namespace math

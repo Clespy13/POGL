@@ -1,12 +1,16 @@
 #pragma once
 
+#include "ECS/components.hh"
+#include "ECS/types.hh"
 #include "Layer.hh"
 #include "Object.hh"
 #include "Renderer/Camera.hh"
 #include "Renderer/FrameBuffer.hh"
+#include "Renderer/Renderer.hh"
 #include "Renderer/Shader.hh"
 
-#include <algorithm>
+#include <memory>
+#include <string>
 
 class ImGuiLayer : public Layer {
 public:
@@ -22,33 +26,65 @@ public:
 
   inline Camera *getMainCamera() { return camera_; }
 
-  inline std::vector<Object *> getObjects() { return objects_; }
-  inline Object *getHoveredObject() { return hoveredObject_; }
+  inline std::string GenerateUniqueName(const std::string name) {
+    std::string res = name;
+    auto ents = transformSystem_->entities;
+    for (auto it = ents.rbegin(); it != ents.rend(); it++) {
+      auto entTag = componentManager_->getComponent<entity::TagComponent>(*it);
+      int i = std::distance(ents.rbegin(), it);
+      if (entTag.tag == name) {
+        res = name + " (" + std::to_string(i) + ")";
+        break;
+      }
+    }
 
-  inline void addObject(Object *obj) { objects_.push_back(obj); }
+    return res;
+  }
 
-  inline void popObject(Object *obj) {
-    objects_.erase(std::remove_if(objects_.begin(), objects_.end(),
-                                  [obj](const Object *s) { return s == obj; }),
-                   objects_.end());
+  inline entity::Entity CreateEntity() {
+    entity::Entity created = entityManager_->createEntity();
+    componentManager_->AddComponent(created, entity::IDComponent());
+    componentManager_->AddComponent(
+        created, entity::TagComponent(GenerateUniqueName("Empty")));
+    componentManager_->AddComponent(created, entity::TransformComponent());
+    transformSystem_->entities.insert(created);
+    return created;
+  }
+
+  inline void DeleteEntity(entity::Entity entity) {
+    transformSystem_->entities.erase(entity);
+    if (componentManager_->HasComponent<entity::RenderableComponent>(entity))
+      renderSystem_->entities.erase(entity);
+
+    entityManager_->DestroyEntity(entity);
   }
 
   static void ScrollCallback(GLFWwindow *window, double xoffset,
                              double yoffset);
 
 private:
+  void registerComponents();
+  void setupSystems();
+
+private:
+  std::unique_ptr<entity::EntityManager> entityManager_;
+  std::unique_ptr<entity::ComponentManager> componentManager_;
+  std::unique_ptr<entity::SystemManager> systemManager_;
+
+  std::shared_ptr<entity::TransformSystem> transformSystem_;
+  std::shared_ptr<entity::RenderSystem> renderSystem_;
+
   bool show_demo_window = true;
 
   bool viewportHovered_ = false;
   bool guizmoHovered_ = false;
-  Object *hoveredObject_ = nullptr;
-  Object *selectedObject_ = nullptr;
+  entity::Entity hoveredEntity_ = -1;
+  entity::Entity selectedEntity_ = -1;
 
   math::vec2 viewportSize_ = {0, 0};
   math::vec2 viewportBounds_[2];
 
   Camera *camera_;
-  std::vector<Object *> objects_ = {};
 
   FrameBuffer *fbo_;
   Shader *shader_;
@@ -81,4 +117,54 @@ private:
   bool showInspector_ = true;
   bool showHierarchy_ = true;
   bool showProject_ = true;
+
+private:
+  entity::Entity duplicateEntity(entity::Entity sourceEntity) {
+    // FIXME: TO FIX some flickering happening
+    entity::EntityComponents sourceComponents =
+        componentManager_->getComponents(sourceEntity);
+
+    entity::Entity newEntity = entityManager_->createEntity();
+
+    if (sourceComponents.transform.has_value())
+      componentManager_->AddComponent(newEntity,
+                                      sourceComponents.transform.value());
+
+    if (sourceComponents.renderable.has_value())
+      componentManager_->AddComponent(newEntity,
+                                      sourceComponents.renderable.value());
+
+    if (sourceComponents.mesh.has_value()) {
+      auto meshCopy = sourceComponents.mesh.value();
+      meshCopy.vao = nullptr;
+      meshCopy.vbo = nullptr;
+      meshCopy.isDirty = true;
+      componentManager_->AddComponent(newEntity, meshCopy);
+    }
+
+    if (sourceComponents.material.has_value())
+      componentManager_->AddComponent(newEntity,
+                                      sourceComponents.material.value());
+
+    if (sourceComponents.id.has_value())
+      componentManager_->AddComponent(newEntity, entity::IDComponent());
+
+    if (sourceComponents.tag.has_value()) {
+      entity::TagComponent tag = sourceComponents.tag.value();
+      tag.tag = GenerateUniqueName(tag.tag);
+      componentManager_->AddComponent(newEntity, tag);
+    }
+
+    if (sourceComponents.light.has_value())
+      componentManager_->AddComponent(newEntity,
+                                      sourceComponents.light.value());
+
+    if (sourceComponents.hierarchy.has_value()) {
+      auto hierarchyCopy = sourceComponents.hierarchy.value();
+      hierarchyCopy.children.clear();
+      componentManager_->AddComponent(newEntity, hierarchyCopy);
+    }
+
+    return newEntity;
+  }
 };

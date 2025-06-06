@@ -403,35 +403,75 @@ inline float *ptr(quat &q) { return &q.w; }
 
 inline const float *ptr(const quat &q) { return &q.w; }
 
-inline math::quat matrixToQuaternion(const math::mat3 &m) {
-  float trace = m[0][0] + m[1][1] + m[2][2];
+inline mat4 quat_to_matrix(const quat &q) {
+  float xx = q.x * q.x;
+  float yy = q.y * q.y;
+  float zz = q.z * q.z;
+  float xy = q.x * q.y;
+  float xz = q.x * q.z;
+  float yz = q.y * q.z;
+  float wx = q.w * q.x;
+  float wy = q.w * q.y;
+  float wz = q.w * q.z;
+
+  mat4 m;
+  m[0][0] = 1.0f - 2.0f * (yy + zz);
+  m[0][1] = 2.0f * (xy + wz);
+  m[0][2] = 2.0f * (xz - wy);
+  m[0][3] = 0.0f;
+
+  m[1][0] = 2.0f * (xy - wz);
+  m[1][1] = 1.0f - 2.0f * (xx + zz);
+  m[1][2] = 2.0f * (yz + wx);
+  m[1][3] = 0.0f;
+
+  m[2][0] = 2.0f * (xz + wy);
+  m[2][1] = 2.0f * (yz - wx);
+  m[2][2] = 1.0f - 2.0f * (xx + yy);
+  m[2][3] = 0.0f;
+
+  m[3][0] = 0.0f;
+  m[3][1] = 0.0f;
+  m[3][2] = 0.0f;
+  m[3][3] = 1.0f;
+
+  return m;
+}
+
+inline quat matrix_to_quat(const float m[16]) {
+  float trace = m[0] + m[5] + m[10];
+  quat q;
 
   if (trace > 0.0f) {
-    float s = sqrt(trace + 1.0f);
-    float w = s * 0.5f;
-    s = 0.5f / s;
-    return math::quat(w, (m[2][1] - m[1][2]) * s, (m[0][2] - m[2][0]) * s,
-                      (m[1][0] - m[0][1]) * s);
+    float s = 0.5f / std::sqrt(trace + 1.0f);
+    q.w = 0.25f / s;
+    q.x = (m[9] - m[6]) * s;
+    q.y = (m[2] - m[8]) * s;
+    q.z = (m[4] - m[1]) * s;
   } else {
-    int i = 0;
-    if (m[1][1] > m[0][0])
-      i = 1;
-    if (m[2][2] > m[i][i])
-      i = 2;
-
-    int j = (i + 1) % 3;
-    int k = (j + 1) % 3;
-
-    float s = sqrt(m[i][i] - m[j][j] - m[k][k] + 1.0f);
-    math::quat q;
-    q[i + 1] = s * 0.5f;
-    s = 0.5f / s;
-    q[0] = (m[k][j] - m[j][k]) * s;
-    q[j + 1] = (m[j][i] + m[i][j]) * s;
-    q[k + 1] = (m[k][i] + m[i][k]) * s;
-
-    return q;
+    if (m[0] > m[5] && m[0] > m[10]) {
+      float s = 2.0f * std::sqrt(1.0f + m[0] - m[5] - m[10]);
+      q.w = (m[9] - m[6]) / s;
+      q.x = 0.25f * s;
+      q.y = (m[1] + m[4]) / s;
+      q.z = (m[2] + m[8]) / s;
+    } else if (m[5] > m[10]) {
+      float s = 2.0f * std::sqrt(1.0f + m[5] - m[0] - m[10]);
+      q.w = (m[2] - m[8]) / s;
+      q.x = (m[1] + m[4]) / s;
+      q.y = 0.25f * s;
+      q.z = (m[6] + m[9]) / s;
+    } else {
+      float s = 2.0f * std::sqrt(1.0f + m[10] - m[0] - m[5]);
+      q.w = (m[4] - m[1]) / s;
+      q.x = (m[2] + m[8]) / s;
+      q.y = (m[6] + m[9]) / s;
+      q.z = 0.25f * s;
+    }
   }
+
+  q.normalize();
+  return q;
 }
 
 inline math::quat matrixToQuaternion(const math::mat4 &m,
@@ -471,6 +511,65 @@ inline math::quat matrixToQuaternion(const math::mat4 &m,
   }
 }
 
+// inline bool decomposeTransform(const math::mat4 &transform,
+//                                math::vec3 &translation, math::quat &rotation,
+//                                math::vec3 &scale) {
+//   // Extract translation
+//   translation = math::vec3(transform[3]);
+//
+//   // Extract scale
+//   scale.x() = math::length(math::vec3(transform[0]));
+//   scale.y() = math::length(math::vec3(transform[1]));
+//   scale.z() = math::length(math::vec3(transform[2]));
+//
+//   // Extract rotation matrix (normalized by scale)
+//   math::mat3 rotMatrix;
+//   rotMatrix[0] = math::vec3(transform[0]);
+//   rotMatrix[1] = math::vec3(transform[1]);
+//   rotMatrix[2] = math::vec3(transform[2]);
+//
+//   // Convert rotation matrix directly to quaternion
+//   rotation = matrixToQuaternion(rotMatrix);
+//
+//   return true;
+// }
+
+inline math::quat matrixToQuaternion(const math::mat3 &m) {
+  float trace = m[0][0] + m[1][1] + m[2][2];
+  math::quat q;
+
+  if (trace > 0.0f) {
+    float s = std::sqrt(trace + 1.0f) * 2.0f;
+    q.w = 0.25f * s;
+    q.x = (m[2][1] - m[1][2]) / s;
+    q.y = (m[0][2] - m[2][0]) / s;
+    q.z = (m[1][0] - m[0][1]) / s;
+  } else {
+    if (m[0][0] > m[1][1] && m[0][0] > m[2][2]) {
+      float s = std::sqrt(1.0f + m[0][0] - m[1][1] - m[2][2]) * 2.0f;
+      q.w = (m[2][1] - m[1][2]) / s;
+      q.x = 0.25f * s;
+      q.y = (m[0][1] + m[1][0]) / s;
+      q.z = (m[0][2] + m[2][0]) / s;
+    } else if (m[1][1] > m[2][2]) {
+      float s = std::sqrt(1.0f + m[1][1] - m[0][0] - m[2][2]) * 2.0f;
+      q.w = (m[0][2] - m[2][0]) / s;
+      q.x = (m[0][1] + m[1][0]) / s;
+      q.y = 0.25f * s;
+      q.z = (m[1][2] + m[2][1]) / s;
+    } else {
+      float s = std::sqrt(1.0f + m[2][2] - m[0][0] - m[1][1]) * 2.0f;
+      q.w = (m[1][0] - m[0][1]) / s;
+      q.x = (m[0][2] + m[2][0]) / s;
+      q.y = (m[1][2] + m[2][1]) / s;
+      q.z = 0.25f * s;
+    }
+  }
+
+  q.normalize();
+  return q;
+}
+
 inline bool decomposeTransform(const math::mat4 &transform,
                                math::vec3 &translation, math::quat &rotation,
                                math::vec3 &scale) {
@@ -482,20 +581,50 @@ inline bool decomposeTransform(const math::mat4 &transform,
   scale.y() = math::length(math::vec3(transform[1]));
   scale.z() = math::length(math::vec3(transform[2]));
 
-  // Extract rotation matrix (normalized by scale)
+  if (scale.x() < 1e-6f || scale.y() < 1e-6f || scale.z() < 1e-6f)
+    return false; // Prevent division by zero
+
+  // Normalize axes to extract pure rotation
   math::mat3 rotMatrix;
-  rotMatrix[0] = math::vec3(transform[0]);
-  rotMatrix[1] = math::vec3(transform[1]);
-  rotMatrix[2] = math::vec3(transform[2]);
+  rotMatrix[0] = math::vec3(transform[0]) / scale.x();
+  rotMatrix[1] = math::vec3(transform[1]) / scale.y();
+  rotMatrix[2] = math::vec3(transform[2]) / scale.z();
 
-  // Convert rotation matrix directly to quaternion
+  // Optional: Fix handedness
+  if (math::determinant(rotMatrix) < 0.0f) {
+    scale = -scale;
+    rotMatrix[0] = -rotMatrix[0];
+    rotMatrix[1] = -rotMatrix[1];
+    rotMatrix[2] = -rotMatrix[2];
+  }
+
+  // Convert to quaternion
   rotation = matrixToQuaternion(rotMatrix);
-
   return true;
 }
 
 inline float dot(const quat &a, const quat &b) {
   return a.w * b.w + a.x * b.x + a.y * b.y + a.z * b.z;
+}
+
+inline math::vec3 quatToEuler(const quat &q) {
+  float sinr_cosp = 2.0f * (q.w * q.x + q.y * q.z);
+  float cosr_cosp = 1.0f - 2.0f * (q.x * q.x + q.y * q.y);
+  float roll = std::atan2(sinr_cosp, cosr_cosp); // X (roll)
+
+  float sinp = 2.0f * (q.w * q.y - q.z * q.x);
+  float pitch;
+  if (std::abs(sinp) >= 1.0f)
+    pitch = std::copysign(math::pi<float>() / 2.0f,
+                          sinp); // Gimbal lock: use 90° or -90°
+  else
+    pitch = std::asin(sinp); // Y (pitch)
+
+  float siny_cosp = 2.0f * (q.w * q.z + q.x * q.y);
+  float cosy_cosp = 1.0f - 2.0f * (q.y * q.y + q.z * q.z);
+  float yaw = std::atan2(siny_cosp, cosy_cosp); // Z (yaw)
+
+  return math::vec3(roll, pitch, yaw);
 }
 
 } // namespace math
