@@ -63,7 +63,7 @@ class TransformSystem : public System {
 public:
   TransformSystem(ComponentManager *cm) : componentManager_(cm) {}
 
-  void Update(float deltaTime) override {
+  void Update(float) override {
     for (auto const &entity : entities) {
       auto &transform =
           componentManager_->getComponent<TransformComponent>(entity);
@@ -114,7 +114,7 @@ class RenderSystem : public System {
 public:
   RenderSystem(ComponentManager *cm) : componentManager_(cm) {}
 
-  void Update(float deltaTime) override {
+  void Update(float) override {
     std::vector<Entity> sortedEntities(entities.begin(), entities.end());
     std::sort(sortedEntities.begin(), sortedEntities.end(),
               [this](Entity a, Entity b) {

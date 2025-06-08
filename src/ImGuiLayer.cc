@@ -14,6 +14,7 @@
 #include "Renderer/Renderer.hh"
 #include "Renderer/Shader.hh"
 #include "math/Math.hh"
+#include "math/Vector.hh"
 #include <algorithm>
 
 #include <imgui.h>
@@ -392,6 +393,60 @@ void ImGuiLayer::SetupDockspace() {
   ImGui::End();
 }
 
+// void ImGuiLayer::RenderHierarchyPanel() {
+//   ImGui::Begin("Hierarchy", &showHierarchy_);
+//
+//   // Search bar
+//   static char searchBuffer[256] = "";
+//   ImGui::SetNextItemWidth(-1);
+//   ImGui::InputTextWithHint("##search", "Search...", searchBuffer,
+//                            sizeof(searchBuffer));
+//
+//   ImGui::Separator();
+//
+//   if (ImGui::TreeNodeEx("Scene", ImGuiTreeNodeFlags_DefaultOpen |
+//                                      ImGuiTreeNodeFlags_FramePadding)) {
+//     auto system = systemManager_->GetSystem<entity::TransformSystem>();
+//     for (auto entity : system->entities) {
+//       ImGuiTreeNodeFlags nodeFlags =
+//           ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_FramePadding;
+//
+//       if (selectedEntity_ == entity) {
+//         nodeFlags |= ImGuiTreeNodeFlags_Selected;
+//       }
+//
+//       auto tag =
+//       componentManager_->getComponent<entity::TagComponent>(entity); bool
+//       nodeOpen = ImGui::TreeNodeEx(tag.tag.c_str(), nodeFlags);
+//
+//       if (ImGui::IsItemClicked()) {
+//         selectedEntity_ = entity;
+//       }
+//
+//       if (ImGui::BeginPopupContextItem("##Item")) {
+//         if (ImGui::MenuItem("Delete")) {
+//           if (selectedEntity_ == entity)
+//             selectedEntity_ = -1;
+//           DeleteEntity(entity);
+//         }
+//         if (ImGui::MenuItem("Duplicate")) {
+//           auto ent = duplicateEntity(selectedEntity_);
+//           transformSystem_->entities.insert(ent);
+//           renderSystem_->entities.insert(ent);
+//         }
+//         ImGui::EndPopup();
+//       }
+//
+//       if (nodeOpen) {
+//         ImGui::TreePop();
+//       }
+//     }
+//     ImGui::TreePop();
+//   }
+//
+//   ImGui::End();
+// }
+
 void ImGuiLayer::RenderHierarchyPanel() {
   ImGui::Begin("Hierarchy", &showHierarchy_);
 
@@ -400,49 +455,46 @@ void ImGuiLayer::RenderHierarchyPanel() {
   ImGui::SetNextItemWidth(-1);
   ImGui::InputTextWithHint("##search", "Search...", searchBuffer,
                            sizeof(searchBuffer));
-
   ImGui::Separator();
 
   if (ImGui::TreeNodeEx("Scene", ImGuiTreeNodeFlags_DefaultOpen |
                                      ImGuiTreeNodeFlags_FramePadding)) {
+
     auto system = systemManager_->GetSystem<entity::TransformSystem>();
+
     for (auto entity : system->entities) {
-      ImGuiTreeNodeFlags nodeFlags =
-          ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_FramePadding;
-
-      if (selectedEntity_ == entity) {
-        nodeFlags |= ImGuiTreeNodeFlags_Selected;
-      }
-
-      auto tag = componentManager_->getComponent<entity::TagComponent>(entity);
-      bool nodeOpen = ImGui::TreeNodeEx(tag.tag.c_str(), nodeFlags);
-
-      if (ImGui::IsItemClicked()) {
-        selectedEntity_ = entity;
-      }
-
-      if (ImGui::BeginPopupContextItem("##Item")) {
-        if (ImGui::MenuItem("Delete")) {
-          if (selectedEntity_ == entity)
-            selectedEntity_ = -1;
-          DeleteEntity(entity);
-        }
-        if (ImGui::MenuItem("Duplicate")) {
-          auto ent = duplicateEntity(selectedEntity_);
-          transformSystem_->entities.insert(ent);
-          renderSystem_->entities.insert(ent);
-        }
-        ImGui::EndPopup();
-      }
-
-      if (nodeOpen) {
-        ImGui::TreePop();
+      auto hierarchy =
+          componentManager_->getComponent<entity::HierarchyComponent>(entity);
+      if (hierarchy.parent == UINT32_MAX) { // Root entity
+        RenderEntityNode(entity, 0);
       }
     }
+
+    if (ImGui::BeginDragDropTarget()) {
+      if (const ImGuiPayload *payload =
+              ImGui::AcceptDragDropPayload("ENTITY_DRAG")) {
+        entity::Entity draggedEntity = *(entity::Entity *)payload->Data;
+        SetEntityParent(draggedEntity, UINT32_MAX); // Make it root
+      }
+      ImGui::EndDragDropTarget();
+    }
+
     ImGui::TreePop();
   }
-
   ImGui::End();
+}
+
+void ImGuiLayer::MarkChildrenDirty(entity::Entity entity) {
+  auto hierarchy =
+      componentManager_->getComponent<entity::HierarchyComponent>(entity);
+
+  for (entity::Entity child : hierarchy.children) {
+    auto &childTransform =
+        componentManager_->getComponent<entity::TransformComponent>(child);
+    childTransform.isDirty = true;
+
+    MarkChildrenDirty(child);
+  }
 }
 
 void ImGuiLayer::RenderInspectorPanel() {
@@ -468,14 +520,23 @@ void ImGuiLayer::RenderInspectorPanel() {
       math::vec3 rotation = {rot.x, rot.y, rot.z};
       math::vec3 &scale = transform.scale;
 
-      if (ImGui::DragFloat3("Position", math::ptr(pos), 0.1f))
+      auto hierarchy =
+          componentManager_->getComponent<entity::HierarchyComponent>(
+              selectedEntity_);
+
+      if (ImGui::DragFloat3("Position", math::ptr(pos), 0.1f)) {
         transform.isDirty = true;
+        MarkChildrenDirty(selectedEntity_);
+      }
       if (ImGui::DragFloat3("Rotation", math::ptr(rotation), 0.1f)) {
         transform.isDirty = true;
         transform.rotation = {rot.w, rotation.x(), rotation.y(), rotation.z()};
+        MarkChildrenDirty(selectedEntity_);
       }
-      if (ImGui::DragFloat3("Scale", math::ptr(scale), 0.1f, 0.01f))
+      if (ImGui::DragFloat3("Scale", math::ptr(scale), 0.1f, 0.01f)) {
         transform.isDirty = true;
+        MarkChildrenDirty(selectedEntity_);
+      }
     }
 
     if (ImGui::CollapsingHeader("Mesh Renderer",
@@ -660,21 +721,53 @@ void ImGuiLayer::RenderGizmos() {
 
   ImGuizmo::SetOrthographic(false);
   ImGuizmo::SetDrawlist(ImGui::GetWindowDrawList());
-
   ImVec2 windowPos = ImGui::GetWindowPos();
   ImVec2 windowSize = ImGui::GetWindowSize();
   ImGuizmo::SetRect(windowPos.x, windowPos.y, windowSize.x, windowSize.y);
 
   const math::mat4 cameraProjection = camera_->getProjectionMatrix();
   const math::mat4 cameraView = camera_->getViewMatrix();
-  auto &transfromComp =
+
+  auto &transformComp =
       componentManager_->getComponent<entity::TransformComponent>(
           selectedEntity_);
-  math::mat4 &transform = transfromComp.worldMatrix;
 
-  ImGuizmo::Manipulate(math::ptr(cameraView), math::ptr(cameraProjection),
-                       (ImGuizmo::OPERATION)operationType_, ImGuizmo::LOCAL,
-                       math::ptr(transform));
+  math::mat4 localMatrix = GetLocalMatrix(selectedEntity_);
+
+  bool wasManipulated =
+      ImGuizmo::Manipulate(math::ptr(cameraView), math::ptr(cameraProjection),
+                           (ImGuizmo::OPERATION)operationType_, ImGuizmo::LOCAL,
+                           math::ptr(localMatrix));
+
+  if (wasManipulated) {
+
+    math::vec3 translation, scale, rotation;
+    math::decomposeTransform(localMatrix, translation, rotation, scale);
+
+    transformComp.position = translation;
+    transformComp.scale = scale;
+
+    math::vec3 eulerRad =
+        math::vec3(math::radians(rotation[0]), math::radians(rotation[1]),
+                   math::radians(rotation[2]));
+    transformComp.rotation = math::EulerToQuaternion(eulerRad);
+
+    transformComp.isDirty = true;
+
+    MarkChildrenDirty(selectedEntity_);
+  }
+}
+
+math::mat4 ImGuiLayer::GetLocalMatrix(entity::Entity entity) {
+  auto &transformComp =
+      componentManager_->getComponent<entity::TransformComponent>(entity);
+
+  math::mat4 localMatrix = math::mat4(1.0f);
+  localMatrix = math::translate(localMatrix, transformComp.position);
+  localMatrix = localMatrix * math::toMat4(transformComp.rotation);
+  localMatrix = math::scale(localMatrix, transformComp.scale);
+
+  return localMatrix;
 }
 
 void ImGuiLayer::RenderViewportControls() {
@@ -774,4 +867,117 @@ void ImGuiLayer::End() {
     ImGui::RenderPlatformWindowsDefault();
     glfwMakeContextCurrent(backup_current_context);
   }
+}
+
+void ImGuiLayer::RenderEntityNode(entity::Entity entity, int depth) {
+  auto tag = componentManager_->getComponent<entity::TagComponent>(entity);
+  auto hierarchy =
+      componentManager_->getComponent<entity::HierarchyComponent>(entity);
+
+  ImGuiTreeNodeFlags nodeFlags = ImGuiTreeNodeFlags_FramePadding;
+
+  if (hierarchy.children.empty()) {
+    nodeFlags |= ImGuiTreeNodeFlags_Leaf;
+  } else {
+    nodeFlags |= ImGuiTreeNodeFlags_DefaultOpen;
+  }
+
+  if (selectedEntity_ == entity) {
+    nodeFlags |= ImGuiTreeNodeFlags_Selected;
+  }
+
+  ImGui::PushID(entity);
+
+  bool nodeOpen = ImGui::TreeNodeEx(tag.tag.c_str(), nodeFlags);
+
+  if (ImGui::IsItemClicked()) {
+    selectedEntity_ = entity;
+  }
+
+  if (ImGui::BeginDragDropSource(ImGuiDragDropFlags_None)) {
+    ImGui::SetDragDropPayload("ENTITY_DRAG", &entity, sizeof(entity::Entity));
+    ImGui::Text("Moving: %s", tag.tag.c_str());
+    ImGui::EndDragDropSource();
+  }
+
+  if (ImGui::BeginDragDropTarget()) {
+    if (const ImGuiPayload *payload =
+            ImGui::AcceptDragDropPayload("ENTITY_DRAG")) {
+      entity::Entity draggedEntity = *(entity::Entity *)payload->Data;
+
+      if (draggedEntity != entity && !IsEntityChildOf(draggedEntity, entity)) {
+        SetEntityParent(draggedEntity, entity);
+      }
+    }
+    ImGui::EndDragDropTarget();
+  }
+
+  if (ImGui::BeginPopupContextItem("##Item")) {
+    if (ImGui::MenuItem("Delete")) {
+      if (selectedEntity_ == entity)
+        selectedEntity_ = -1;
+      DeleteEntity(entity);
+    }
+    if (ImGui::MenuItem("Duplicate")) {
+      auto ent = duplicateEntity(entity);
+      transformSystem_->entities.insert(ent);
+      renderSystem_->entities.insert(ent);
+
+      if (hierarchy.parent != UINT32_MAX) {
+        SetEntityParent(ent, hierarchy.parent);
+      }
+    }
+    if (ImGui::MenuItem("Unparent") && hierarchy.parent != UINT32_MAX) {
+      SetEntityParent(entity, UINT32_MAX);
+    }
+    ImGui::EndPopup();
+  }
+
+  if (nodeOpen) {
+    for (entity::Entity child : hierarchy.children) {
+      RenderEntityNode(child, depth + 1);
+    }
+    ImGui::TreePop();
+  }
+
+  ImGui::PopID();
+}
+
+void ImGuiLayer::SetEntityParent(entity::Entity child,
+                                 entity::Entity newParent) {
+  auto &childHierarchy =
+      componentManager_->getComponent<entity::HierarchyComponent>(child);
+
+  if (childHierarchy.parent != UINT32_MAX) {
+    auto &oldParentHierarchy =
+        componentManager_->getComponent<entity::HierarchyComponent>(
+            childHierarchy.parent);
+    oldParentHierarchy.RemoveChild(child);
+  }
+
+  childHierarchy.parent = newParent;
+
+  if (newParent != UINT32_MAX) {
+    auto &newParentHierarchy =
+        componentManager_->getComponent<entity::HierarchyComponent>(newParent);
+    newParentHierarchy.AddChild(child);
+  }
+}
+
+bool ImGuiLayer::IsEntityChildOf(entity::Entity potential_child,
+                                 entity::Entity potential_parent) {
+  auto &hierarchy = componentManager_->getComponent<entity::HierarchyComponent>(
+      potential_child);
+  entity::Entity current = hierarchy.parent;
+
+  while (current != UINT32_MAX) {
+    if (current == potential_parent) {
+      return true;
+    }
+    auto &currentHierarchy =
+        componentManager_->getComponent<entity::HierarchyComponent>(current);
+    current = currentHierarchy.parent;
+  }
+
+  return false;
 }

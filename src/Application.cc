@@ -1,5 +1,6 @@
 #include "Application.hh"
 #include "ImGuiLayer.hh"
+#include <GLFW/glfw3.h>
 
 Application *Application::s_Instance = nullptr;
 

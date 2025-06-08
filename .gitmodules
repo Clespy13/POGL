@@ -1,22 +1,19 @@
 [submodule "vendor/glad"]
 	path = vendor/glad
-	url = git@gitlab.com:ashen-engine/glad.git
+	url = https://gitlab.com/ashen-engine/glad.git
 [submodule "vendor/stb"]
 	path = vendor/stb
-	url = git@gitlab.com:ashen-engine/stb.git
+	url = https://gitlab.com/ashen-engine/stb.git
 [submodule "vendor/ImGuiFileDialog"]
 	path = vendor/ImGuiFileDialog
-	url = git@gitlab.com:ashen-engine/ImGuiFileDialog.git
-[submodule "vendor/glm"]
-	path = vendor/glm
-	url = git@gitlab.com:ashen-engine/glm.git
+	url = https://gitlab.com/ashen-engine/ImGuiFileDialog.git
 [submodule "vendor/glfw"]
 	path = vendor/glfw
-	url = git@gitlab.com:ashen-engine/glfw.git
+	url = https://gitlab.com/ashen-engine/glfw.git
 [submodule "vendor/imgui"]
 	path = vendor/imgui
-	url = git@gitlab.com:ashen-engine/imgui.git
+	url = https://gitlab.com/ashen-engine/imgui.git
 	branch = docking
 [submodule "vendor/ImGuizmo"]
 	path = vendor/ImGuizmo
-	url = git@gitlab.com:ashen-engine/ImGuizmo.git
+	url = https://gitlab.com/ashen-engine/ImGuizmo.git

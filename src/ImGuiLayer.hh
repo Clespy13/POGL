@@ -47,6 +47,7 @@ public:
     componentManager_->AddComponent(
         created, entity::TagComponent(GenerateUniqueName("Empty")));
     componentManager_->AddComponent(created, entity::TransformComponent());
+    componentManager_->AddComponent(created, entity::HierarchyComponent());
     transformSystem_->entities.insert(created);
     return created;
   }
@@ -65,6 +66,14 @@ public:
 private:
   void registerComponents();
   void setupSystems();
+
+  void RenderEntityNode(entity::Entity entity, int depth);
+  void SetEntityParent(entity::Entity child, entity::Entity newParent);
+  bool IsEntityChildOf(entity::Entity potential_child,
+                       entity::Entity potential_parent);
+
+  void MarkChildrenDirty(entity::Entity entity);
+  math::mat4 GetLocalMatrix(entity::Entity entity);
 
 private:
   std::unique_ptr<entity::EntityManager> entityManager_;

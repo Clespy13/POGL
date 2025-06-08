@@ -18,6 +18,7 @@ struct TransformComponent {
 
   math::mat4 worldMatrix{1.0f};
   bool isDirty = true;
+  bool updateHierarchy = true;
 };
 
 struct RenderableComponent {
