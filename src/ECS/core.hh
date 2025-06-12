@@ -159,9 +159,6 @@ private:
       glUniformMatrix4fv(modelLoc, 1, GL_FALSE,
                          math::ptr(transform.worldMatrix));
 
-      unsigned int colorLoc = glGetUniformLocation(shaderID, "color");
-      glUniform3fv(colorLoc, 1, math::ptr(renderable.color));
-
       if (componentManager_->HasComponent<IDComponent>(entity)) {
         auto &id = componentManager_->getComponent<IDComponent>(entity);
         unsigned int idLoc = glGetUniformLocation(shaderID, "entityID");
@@ -180,9 +177,16 @@ private:
           glGetUniformLocation(shaderID, "material.specular");
       glUniform3fv(specularLoc, 1, math::ptr(material.specular));
 
+      unsigned int emissiveLoc =
+          glGetUniformLocation(shaderID, "material.emissive");
+      glUniform3fv(emissiveLoc, 1, math::ptr(material.emissive));
+
       unsigned int shininessLoc =
           glGetUniformLocation(shaderID, "material.shininess");
       glUniform1f(shininessLoc, material.shininess);
+
+      unsigned int alphaLoc = glGetUniformLocation(shaderID, "material.alpha");
+      glUniform1f(alphaLoc, material.alpha);
     }
 
     if (mesh.vao) {
@@ -207,11 +211,6 @@ private:
     glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
                           (void *)offsetof(Vertex, position));
     glEnableVertexAttribArray(0);
-
-    // Color
-    // glVertexAttribPointer(1, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex),
-    //                       (void *)offsetof(Vertex, color));
-    // glEnableVertexAttribArray(1);
 
     // Texture coordinates
     glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(Vertex),

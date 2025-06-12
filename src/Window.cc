@@ -56,8 +56,6 @@ void Window::CreateWindow(int width, int height, std::string title) {
   glfwSetScrollCallback(m_Window, ImGuiLayer::ScrollCallback);
 
   glViewport(0, 0, width, height);
-
-  glEnable(GL_DEPTH_TEST);
 }
 
 void Window::OnUpdate() {

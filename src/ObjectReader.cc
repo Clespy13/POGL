@@ -7,7 +7,7 @@
 #include <utility>
 #include <vector>
 
-std::pair<std::string, std::vector<Vertex>>
+std::tuple<std::string, std::vector<Vertex>, entity::MaterialComponent>
 ObjectReader::readObject(const fs::path &filePath) {
   if (!fs::exists(filePath)) {
     throw std::runtime_error("File does not exist: " + filePath.string());
@@ -17,6 +17,8 @@ ObjectReader::readObject(const fs::path &filePath) {
   if (!fileStream.is_open()) {
     throw std::runtime_error("Failed to open file: " + filePath.string());
   }
+
+  entity::MaterialComponent material;
 
   std::vector<Vertex> vertices;
 
@@ -81,6 +83,13 @@ ObjectReader::readObject(const fs::path &filePath) {
         vertices.push_back(vertex);
       }
     }
+
+    if (type == "mtllib") {
+      std::string path;
+      ss >> path;
+      material = ObjectReader::readMaterial(filePath.parent_path().string() +
+                                            "/" + path);
+    }
   }
 
   if (name.empty())
@@ -88,6 +97,64 @@ ObjectReader::readObject(const fs::path &filePath) {
 
   fileStream.close();
 
-  return std::make_pair(name, vertices);
-  // return new Object(name, vertices_);
+  return std::make_tuple(name, vertices, material);
+}
+
+entity::MaterialComponent ObjectReader::readMaterial(const fs::path &filePath) {
+  if (!fs::exists(filePath)) {
+    throw std::runtime_error("File does not exist: " + filePath.string());
+  }
+
+  std::ifstream fileStream(filePath);
+  if (!fileStream.is_open()) {
+    throw std::runtime_error("Failed to open file: " + filePath.string());
+  }
+
+  entity::MaterialComponent material;
+
+  std::string line;
+
+  std::string name;
+
+  while (std::getline(fileStream, line)) {
+    std::istringstream ss(line);
+    std::string type;
+    ss >> type;
+
+    if (type == "newmtl")
+      ss >> name;
+
+    if (type == "Ns")
+      ss >> material.shininess;
+
+    if (type == "Ka")
+      ss >> material.ambient.x() >> material.ambient.y() >>
+          material.ambient.z();
+
+    if (type == "Kd")
+      ss >> material.diffuse.x() >> material.diffuse.y() >>
+          material.diffuse.z();
+
+    if (type == "Ks")
+      ss >> material.specular.x() >> material.specular.y() >>
+          material.specular.z();
+
+    if (type == "Ke")
+      ss >> material.emissive.x() >> material.emissive.y() >>
+          material.emissive.z();
+
+    if (type == "Ni")
+      ss >> material.indexOfRefraction;
+
+    if (type == "d")
+      ss >> material.alpha;
+
+    if (type == "illum")
+      ss >> material.illuminationModel;
+  }
+
+  if (name.empty())
+    name = filePath.stem();
+
+  return material;
 }

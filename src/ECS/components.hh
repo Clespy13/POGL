@@ -52,7 +52,12 @@ struct MaterialComponent {
   math::vec3 ambient{0.1f, 0.1f, 0.1f};
   math::vec3 diffuse{0.8f, 0.8f, 0.8f};
   math::vec3 specular{1.0f, 1.0f, 1.0f};
+  math::vec3 emissive{0.0f, 0.0f, 0.0f}; // Ke
+
   float shininess = 32.0f;
+  float alpha = 1.0f;             // d/Tr
+  float indexOfRefraction = 1.0f; // Ni
+  int illuminationModel = 2;
 };
 
 struct TagComponent {

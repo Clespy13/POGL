@@ -539,13 +539,26 @@ void ImGuiLayer::RenderInspectorPanel() {
       }
     }
 
-    if (ImGui::CollapsingHeader("Mesh Renderer",
-                                ImGuiTreeNodeFlags_DefaultOpen)) {
-      auto &render =
-          componentManager_->getComponent<entity::RenderableComponent>(
+    if (ImGui::CollapsingHeader("Material", ImGuiTreeNodeFlags_DefaultOpen)) {
+      auto &material =
+          componentManager_->getComponent<entity::MaterialComponent>(
               selectedEntity_);
-      math::vec3 &color = render.color;
-      ImGui::ColorEdit3("Color", math::ptr(color));
+
+      math::vec3 &ambient = material.ambient;
+      math::vec3 &diffuse = material.diffuse;
+      math::vec3 &specular = material.specular;
+      math::vec3 &emissive = material.emissive;
+
+      float &shininess = material.shininess;
+      float &alpha = material.alpha;
+
+      ImGui::ColorEdit3("Ambient", math::ptr(ambient));
+      ImGui::ColorEdit3("Diffuse", math::ptr(diffuse));
+      ImGui::ColorEdit3("Specular", math::ptr(specular));
+      ImGui::ColorEdit3("Emissive", math::ptr(emissive));
+
+      ImGui::DragFloat("Shininess", &shininess, 0.1f);
+      ImGui::DragFloat("Alpha", &alpha, 0.1f, 0, 1);
     }
 
     ImGui::Separator();
@@ -586,20 +599,27 @@ void ImGuiLayer::RenderProjectPanel() {
     if (ImGuiFileDialog::Instance()->IsOk()) {
       std::string filePathName = ImGuiFileDialog::Instance()->GetFilePathName();
       try {
-        std::pair<std::string, std::vector<Vertex>> data =
-            ObjectReader::readObject(filePathName.c_str());
+        std::tuple<std::string, std::vector<Vertex>, entity::MaterialComponent>
+            data = ObjectReader::readObject(filePathName.c_str());
 
         entity::Entity entity = CreateEntity();
         componentManager_->getComponent<entity::TagComponent>(entity).tag =
-            GenerateUniqueName(data.first);
+            GenerateUniqueName(std::get<std::string>(data));
 
         componentManager_->AddComponent(entity, entity::RenderableComponent());
-        componentManager_->AddComponent(entity,
-                                        entity::MeshComponent(data.second));
+        componentManager_->AddComponent(
+            entity, entity::MeshComponent(std::get<std::vector<Vertex>>(data)));
 
-        entity::MaterialComponent mat = entity::MaterialComponent();
-        mat.shader = a; // new Shader("assets/shader.vs", "assets/shader.fs");
+        entity::MaterialComponent mat =
+            std::get<entity::MaterialComponent>(data);
+        mat.shader = a;
         componentManager_->AddComponent(entity, mat);
+        a->Use();
+
+        // FIXME TEMPORARY
+        unsigned int viewPos = glGetUniformLocation(a->getID(), "viewPos");
+        glUniformMatrix3fv(viewPos, 1, GL_FALSE,
+                           math::ptr(camera_->getPosition()));
 
         transformSystem_->entities.insert(entity);
         renderSystem_->entities.insert(entity);

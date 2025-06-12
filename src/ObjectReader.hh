@@ -1,7 +1,9 @@
 #pragma once
 
+#include "ECS/core.hh"
 #include "fwd.hh"
 #include <filesystem>
+#include <string>
 #include <vector>
 
 namespace fs = std::filesystem;
@@ -10,6 +12,8 @@ namespace fs = std::filesystem;
 // formats later
 class ObjectReader {
 public:
-  static std::pair<std::string, std::vector<Vertex>>
+  static std::tuple<std::string, std::vector<Vertex>, entity::MaterialComponent>
   readObject(const fs::path &filePath);
+
+  static entity::MaterialComponent readMaterial(const fs::path &filePath);
 };
