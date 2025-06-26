@@ -107,6 +107,9 @@ void ImGuiLayer::OnUpdate() {
   glClearColor(0.15f, 0.15f, 0.15f, 1.0f);
   glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
   glEnable(GL_DEPTH_TEST);
+  glEnable(GL_CULL_FACE);
+  glEnable(GL_BLEND);
+  glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
 
   switch (selectedRenderMode_) {
   case 1:
@@ -140,7 +143,7 @@ void ImGuiLayer::OnUpdate() {
   // glUniform3f(lightColor, 1, 1, 1);
 
   // Render objects
-  systemManager_->UpdateAllSystems(1.0f);
+  systemManager_->UpdateAllSystems(1.0f, camera_);
 
   HandleViewportInput();
   fbo_->Unbind();
@@ -539,7 +542,7 @@ void ImGuiLayer::RenderInspectorPanel() {
       }
     }
 
-    if (ImGui::CollapsingHeader("Material", ImGuiTreeNodeFlags_DefaultOpen)) {
+    if (componentManager_->HasComponent<entity::MaterialComponent>(selectedEntity_) && ImGui::CollapsingHeader("Material", ImGuiTreeNodeFlags_DefaultOpen)) {
       auto &material =
           componentManager_->getComponent<entity::MaterialComponent>(
               selectedEntity_);
@@ -935,7 +938,7 @@ void ImGuiLayer::RenderEntityNode(entity::Entity entity, int depth) {
   if (ImGui::BeginPopupContextItem("##Item")) {
     if (ImGui::MenuItem("Delete")) {
       if (selectedEntity_ == entity)
-        selectedEntity_ = -1;
+        selectedEntity_ = 0;
       DeleteEntity(entity);
     }
     if (ImGui::MenuItem("Duplicate")) {

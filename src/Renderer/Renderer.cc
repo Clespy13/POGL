@@ -137,7 +137,7 @@ std::vector<Vertex> Renderer::DrawRect(float width, float height, float depth) {
 }
 
 std::vector<Vertex> Renderer::DrawPlane(float width, float height) {
-  return DrawRect(width, height, 0.1f);
+  return DrawRect(width, height, 0.01f);
 }
 
 std::vector<Vertex> Renderer::DrawCylinder(float height, float radius,

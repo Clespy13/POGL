@@ -6,7 +6,7 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED True)
 set(CMAKE_BUILD_TYPE Debug)
 
-set(CMAKE_MODULE_PATH "${POGL_SOURCE_DIR}/cmake")
+#set(CMAKE_MODULE_PATH "${POGL_SOURCE_DIR}/cmake")
 
 set(FullOutputDir "${CMAKE_SOURCE_DIR}/build/${CMAKE_SYSTEM_NAME}")
 set(CMAKE_ARCHIVE_OUTPUT_DIRECTORY "${FullOutputDir}")
@@ -20,10 +20,10 @@ include_directories(${OPENGL_INCLUDE_DIRS})
 
 # Avoid building the tests, examples and docs
 set(GLFW_BUILD_WAYLAND
-    ON
+    OFF
     CACHE BOOL "" FORCE)
 set(GLFW_BUILD_X11
-    OFF
+    ON
     CACHE BOOL "" FORCE)
 set(GLFW_BUILD_DOCS
     OFF
@@ -32,7 +32,7 @@ set(GLFW_BUILD_TESTS
     OFF
     CACHE BOOL "" FORCE)
 set(GLFW_BUILD_EXAMPLES
-    OFF
+    ON
     CACHE BOOL "" FORCE)
 
 add_subdirectory(vendor/imgui)

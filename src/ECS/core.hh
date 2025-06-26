@@ -4,6 +4,7 @@
 #include "Renderer/VertexBuffer.hh"
 #include "components.hh"
 #include "math/Math.hh"
+#include "Renderer/Camera.hh"
 #include "types.hh"
 
 #include <algorithm>
@@ -20,7 +21,7 @@ public:
   std::set<Entity> entities;
 
   virtual ~System() = default;
-  virtual void Update(float deltaTime) = 0;
+  virtual void Update(float deltaTime, Camera*) = 0;
 };
 
 class SystemManager {
@@ -49,9 +50,9 @@ public:
     return std::static_pointer_cast<T>(systems_[typeName]);
   }
 
-  void UpdateAllSystems(float deltaTime) {
+  void UpdateAllSystems(float deltaTime, Camera* camera = nullptr) {
     for (auto const &pair : systems_) {
-      pair.second->Update(deltaTime);
+      pair.second->Update(deltaTime, camera);
     }
   }
 
@@ -63,7 +64,7 @@ class TransformSystem : public System {
 public:
   TransformSystem(ComponentManager *cm) : componentManager_(cm) {}
 
-  void Update(float) override {
+  void Update(float, Camera*) override {
     for (auto const &entity : entities) {
       auto &transform =
           componentManager_->getComponent<TransformComponent>(entity);
@@ -114,7 +115,7 @@ class RenderSystem : public System {
 public:
   RenderSystem(ComponentManager *cm) : componentManager_(cm) {}
 
-  void Update(float) override {
+  void Update(float, Camera* camera) override {
     std::vector<Entity> sortedEntities(entities.begin(), entities.end());
     std::sort(sortedEntities.begin(), sortedEntities.end(),
               [this](Entity a, Entity b) {
@@ -125,8 +126,18 @@ public:
                 return renderableA.renderLayer < renderableB.renderLayer;
               });
 
-    for (auto entity : sortedEntities)
-      RenderEntity(entity);
+    // Take into account transparent objects so we sort them by distance to the camera
+    std::map<float, Entity> sorted;
+    for (unsigned int i = 0; i < sortedEntities.size(); i++)
+    {
+      auto entity = sortedEntities[i];
+      auto transform = componentManager_->getComponent<TransformComponent>(entity);
+      float distance = math::length(camera->getPosition() - transform.position);
+      sorted[distance] = entity;
+    }
+
+    for (auto it = sorted.rbegin(); it != sorted.rend(); ++it)
+      RenderEntity((*it).second);
   }
 
 private:
