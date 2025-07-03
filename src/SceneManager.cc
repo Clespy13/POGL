@@ -116,8 +116,6 @@ void SceneManager::LoadScene(const std::string &fileName, const ImGuiLayer* imgu
 
             imguiLayer->getComponentManager()->AddComponent(entity, material);
             imguiLayer->getRenderSystem().entities.insert(entity);
-
-
         } 
         else if (line.find("Mesh:") != std::string::npos) {
             auto mesh = entity::MeshComponent(); 
@@ -141,7 +139,6 @@ void SceneManager::LoadScene(const std::string &fileName, const ImGuiLayer* imgu
 
 
             imguiLayer->getComponentManager()->AddComponent(entity, mesh);
-
         } 
         else if (line.find("ID:") != std::string::npos) {
             auto &id = imguiLayer->getComponentManager()->getComponent<entity::IDComponent>(entity);
@@ -162,11 +159,11 @@ void SceneManager::LoadScene(const std::string &fileName, const ImGuiLayer* imgu
             std::string typeStr = parseString(line);
             
             if (typeStr == "Directional") {
-                light.type = entity::LightComponent::DIRECTIONAL;
+                light.type = entity::LightType::DIRECTIONAL;
             } else if (typeStr == "Point") {
-                light.type = entity::LightComponent::POINT;
+                light.type = entity::LightType::POINT;
             } else if (typeStr == "Spot") {
-                light.type = entity::LightComponent::SPOT;
+                light.type = entity::LightType::SPOT;
             }
 
             std::getline(inFile, line); // color
@@ -195,7 +192,7 @@ void SceneManager::LoadScene(const std::string &fileName, const ImGuiLayer* imgu
             sscanf(line.c_str(), "    quadratic: %f", &quadratic);
             light.quadratic = quadratic;
 
-            if (light.type == entity::LightComponent::SPOT) {
+            if (light.type == entity::LightType::SPOT) {
                 std::getline(inFile, line); // cutOff
                 float cutOff;
                 sscanf(line.c_str(), "    cutOff: %f", &cutOff);
@@ -207,6 +204,7 @@ void SceneManager::LoadScene(const std::string &fileName, const ImGuiLayer* imgu
             }
 
             imguiLayer->getComponentManager()->AddComponent(entity, light);
+            imguiLayer->getLightSystem().entities.insert(entity);
         }
         else if (line.find("Hierarchy:") != std::string::npos) {
             auto hierarchy = entity::HierarchyComponent();
@@ -241,8 +239,6 @@ void SceneManager::LoadScene(const std::string &fileName, const ImGuiLayer* imgu
 
             imguiLayer->getComponentManager()->AddComponent(entity, texture);
         }
-
-        // debugging output
     }
 
 }
@@ -318,8 +314,8 @@ void SceneManager::SaveScene(const std::string &fileName, const ImGuiLayer* imgu
             auto &light = componentManager->getComponent<entity::LightComponent>(entity);
             outFile << "  Light:\n";
             outFile << "    type: "
-                << (light.type == entity::LightComponent::DIRECTIONAL ? "Directional" :
-                light.type == entity::LightComponent::POINT ? "Point" :
+                << (light.type == entity::LightType::DIRECTIONAL ? "Directional" :
+                light.type == entity::LightType::POINT ? "Point" :
                 "Spot") << "\n";
             outFile << "    color: [" << light.color.x() << ", "
                 << light.color.y() << ", "
@@ -371,7 +367,6 @@ void SceneManager::NewScene(ImGuiLayer* imguiLayer) {
     imguiLayer->getEntityManager().Clear();
     imguiLayer->getComponentManager()->Clear();
 
-    // register components
     imguiLayer->registerComponents();
 
     imguiLayer->getTransformSystem().entities.clear();

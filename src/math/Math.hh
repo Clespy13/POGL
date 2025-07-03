@@ -448,4 +448,30 @@ inline math::quat EulerToQuaternion(const math::vec3 &euler) {
   return q;
 }
 
+inline float cos(float radians) {
+  return std::cos(radians);
+}
+
+inline float sin(float radians) {
+  return std::sin(radians);
+}
+
+inline math::vec3 normalize(const math::vec3 &v) {
+  float len = math::length(v);
+  return {
+      (len > 0) ? v.x() / len : 0.0f,
+      (len > 0) ? v.y() / len : 0.0f,
+      (len > 0) ? v.z() / len : 0.0f
+  };
+};
+
+inline math::quat normalize(const math::quat &q) {
+  float len = std::sqrt(q.w * q.w + q.x * q.x + q.y * q.y + q.z * q.z);
+  if (len > 0.0f) {
+    return math::quat(q.w / len, q.x / len, q.y / len, q.z / len);
+  }
+  return math::quat(1.0f, 0.0f, 0.0f, 0.0f); // Return identity if length is zero
+};
+
+
 } // namespace math

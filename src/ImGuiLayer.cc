@@ -71,6 +71,11 @@ void ImGuiLayer::setupSystems() {
       componentManager_.get());
   renderSystem_ = systemManager_->RegisterSystem<entity::RenderSystem>(
       componentManager_.get());
+  lightSystem_ = systemManager_->RegisterSystem<entity::LightSystem>(
+      componentManager_.get());
+
+  renderSystem_->SetLightSystem(lightSystem_.get());
+  lightSystem_->SetImGuiLayer(this);
 }
 
 void ImGuiLayer::OnAttach() {
@@ -198,7 +203,6 @@ void ImGuiLayer::OnImGuiRender() {
     RenderStatsPanel();
 
   RenderSceneViewport();
-  //RenderGameViewport();
 }
 
 void ImGuiLayer::RenderMainMenuBar() {
@@ -219,7 +223,6 @@ void ImGuiLayer::RenderMainMenuBar() {
         ImGuiFileDialog::Instance()->OpenDialog(
             "SaveScene", "Save Scene", ".pogl", config);
       }
-        //SceneManager::SaveScene("assets/scene.pogl", this);
       ImGui::Separator();
       if (ImGui::MenuItem("Exit", "Alt+F4")) {
         glfwSetWindowShouldClose(Application::getInstance()->getNativeWindow(),
@@ -313,11 +316,31 @@ void ImGuiLayer::RenderMainMenuBar() {
         ImGui::EndMenu();
       }
       if (ImGui::BeginMenu("Light")) {
-        if (ImGui::MenuItem("Directional Light")) { /* TODO: Implement */
+        if (ImGui::MenuItem("Directional Light")) {
+          entity::Entity lightEntity = CreateDirectionalLight(
+              math::vec3(1.0f, 1.0f, 1.0f),
+              1.0f);
+          componentManager_->getComponent<entity::TagComponent>(lightEntity)
+              .tag = GenerateUniqueName("Directional Light");
+          transformSystem_->entities.insert(lightEntity);
+          lightSystem_->entities.insert(lightEntity);
         }
-        if (ImGui::MenuItem("Point Light")) { /* TODO: Implement */
+        if (ImGui::MenuItem("Point Light")) {
+          entity::Entity lightEntity = CreatePointLight(
+              math::vec3(1.0f, 1.0f, 1.0f),
+              1.0f, 10.0f);
+          componentManager_->getComponent<entity::TagComponent>(lightEntity)
+              .tag = GenerateUniqueName("Point Light");
+          transformSystem_->entities.insert(lightEntity);
+          lightSystem_->entities.insert(lightEntity);
         }
-        if (ImGui::MenuItem("Spot Light")) { /* TODO: Implement */
+        if (ImGui::MenuItem("Spot Light")) {
+          entity::Entity lightEntity = CreateSpotLight(math::vec3(1.0f, 1.0f, 1.0f),
+              1.0f, 10.0f);
+          componentManager_->getComponent<entity::TagComponent>(lightEntity)
+              .tag = GenerateUniqueName("Spot Light");
+          transformSystem_->entities.insert(lightEntity);
+          lightSystem_->entities.insert(lightEntity);
         }
         ImGui::EndMenu();
       }
@@ -330,6 +353,15 @@ void ImGuiLayer::RenderMainMenuBar() {
       ImGui::MenuItem("Project", nullptr, &showProject_);
       ImGui::MenuItem("Stats", nullptr, &showStats_);
       ImGui::EndMenu();
+    }
+
+    if (ImGui::BeginMenu("Help"))
+    {
+      if (ImGui::MenuItem("Debug")) {
+        debug = !debug;
+      }
+      ImGui::EndMenu();
+
     }
 
     ImGui::EndMainMenuBar();
@@ -535,6 +567,38 @@ void ImGuiLayer::RenderInspectorPanel() {
       }
     }
 
+    if (componentManager_->HasComponent<entity::LightComponent>(selectedEntity_) && ImGui::CollapsingHeader("Light", ImGuiTreeNodeFlags_DefaultOpen)) {
+      auto &light =
+          componentManager_->getComponent<entity::LightComponent>(
+              selectedEntity_);
+
+      const char *lightTypes[] = {"Directional", "Point", "Spot"};
+      const char *currentLightType = lightTypes[light.type];
+      if (ImGui::BeginCombo("Light Type", currentLightType)) {
+        for (int i = 0; i < 3; i++) {
+          bool isSelected = (currentLightType == lightTypes[i]);
+          if (ImGui::Selectable(lightTypes[i], isSelected)) {
+            light.type = (entity::LightType)i;
+            light.isDirty = true;
+          }
+          if (isSelected) {
+            ImGui::SetItemDefaultFocus();
+          }
+        }
+        ImGui::EndCombo();
+      }
+
+      ImGui::ColorEdit3("Color", math::ptr(light.color));
+      ImGui::DragFloat("Intensity", &light.intensity, 0.1f, 0.0f, 100.0f);
+
+      ImGui::DragFloat("Constant", &light.constant, 0.01f, 0.0f, 10.0f);
+      ImGui::DragFloat("Linear", &light.linear, 0.01f, 0.0f, 10.0f);
+      ImGui::DragFloat("Quadratic", &light.quadratic, 0.01f, 0.0f, 10.0f);
+      ImGui::DragFloat("CutOff", &light.cutOff, 0.1f, 0.0f, 90.0f);
+      ImGui::DragFloat("Outer CutOff", &light.outerCutOff, 0.1f, 0.0f,
+                       90.0f);
+    }
+
     ImGui::Separator();
     if (ImGui::Button("Add Component", ImVec2(-1, 0))) {
       ImGui::OpenPopup("AddComponentPopup");
@@ -563,6 +627,15 @@ void ImGuiLayer::RenderInspectorPanel() {
         } else {
           componentManager_->AddComponent(selectedEntity_,
                                           entity::TextureComponent());
+        }
+      }
+      if (ImGui::MenuItem("Light")) {
+        if (componentManager_->HasComponent<entity::LightComponent>(selectedEntity_)) {
+          ImGui::Text("Light component already exists");
+        } else {
+          componentManager_->AddComponent(selectedEntity_,
+                                          entity::LightComponent());
+          lightSystem_->entities.insert(selectedEntity_);
         }
       }
       ImGui::EndPopup();
@@ -677,17 +750,6 @@ void ImGuiLayer::RenderSceneViewport() {
 
   ImGui::End();
   ImGui::PopStyleVar();
-}
-
-void ImGuiLayer::RenderGameViewport() {
-  ImGui::Begin("Game");
-
-  ImVec2 gameViewportSize = ImGui::GetContentRegionAvail();
-  auto textureID = fbo_->GetColorTextureID();
-  ImGui::Image((ImTextureID)textureID, gameViewportSize, ImVec2(0, 1),
-               ImVec2(1, 0));
-
-  ImGui::End();
 }
 
 void ImGuiLayer::RenderGizmos() {

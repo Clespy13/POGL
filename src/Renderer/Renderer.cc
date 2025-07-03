@@ -1,6 +1,10 @@
 #include "Renderer.hh"
 #include <vector>
 
+#include "VertexBuffer.hh"
+#include "VertexArray.hh"
+#include "ImGuiLayer.hh"
+
 std::vector<Vertex> Renderer::DrawCube(float width) {
   std::vector<Vertex> vertices;
   float half = width / 2.0f;
@@ -289,4 +293,48 @@ std::vector<Vertex> Renderer::DrawSphere(float radius, int latSegments,
   }
 
   return vertices;
+}
+
+void Renderer::DrawLine(const math::vec3 &start,
+                                        const math::vec3 &end,
+                                        const math::vec3 &color, ImGuiLayer* imguiLayer) {
+  Vertex v1;
+  v1.position = start;
+  v1.color = color;
+  v1.texCoord = {0.0f, 0.0f};
+  v1.normal = {0.0f, 0.0f, 0.0f};
+
+  Vertex v2;
+  v2.position = end;
+  v2.color = color;
+  v2.texCoord = {1.0f, 1.0f};
+  v2.normal = {0.0f, 0.0f, 0.0f};
+
+  // actually draw the line using the vertices using gl
+  auto vao = new VertexArray();
+  vao->Bind();
+
+  std::vector<Vertex> vertices = {v1, v2};
+  auto vbo = new VertexBuffer(vertices);
+  vbo->Bind();
+
+  Shader* shader = new Shader("assets/line.vs", "assets/line.fs");
+  shader->Use();
+
+  glEnableVertexAttribArray(0); // aPos
+  glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(Vertex), (void*)offsetof(Vertex, position));
+
+  glUniformMatrix4fv(glGetUniformLocation(shader->getID(), "u_ViewProjection"),
+                     1, GL_FALSE, math::ptr(imguiLayer->getMainCamera()->getProjectionMatrix() * imguiLayer->getMainCamera()->getViewMatrix()));
+
+  glUniform3f(glGetUniformLocation(shader->getID(), "u_Color"), color.x(),
+              color.y(), color.z());
+
+  glLineWidth(2.0f); 
+
+  glDrawArrays(GL_LINES, 0, 2);
+  vbo->Unbind();
+  vao->Unbind();
+  delete vbo;
+  delete vao;
 }

@@ -57,6 +57,8 @@ public:
     transformSystem_->entities.erase(entity);
     if (componentManager_->HasComponent<entity::RenderableComponent>(entity))
       renderSystem_->entities.erase(entity);
+    if (componentManager_->HasComponent<entity::LightComponent>(entity))
+      lightSystem_->entities.erase(entity);
 
     entityManager_->DestroyEntity(entity);
   }
@@ -85,12 +87,18 @@ public:
     return *renderSystem_;
   }
 
+  entity::LightSystem& getLightSystem() const {
+    return *lightSystem_;
+  }
+
   Shader* getShader() const {
     return a;
   }
 
   void registerComponents();
   void setupSystems();
+
+  bool debug = false;
 
 private:
   void RenderEntityNode(entity::Entity entity, int depth);
@@ -108,6 +116,7 @@ protected:
 
   std::shared_ptr<entity::TransformSystem> transformSystem_;
   std::shared_ptr<entity::RenderSystem> renderSystem_;
+  std::shared_ptr<entity::LightSystem> lightSystem_;
 
   bool show_demo_window = true;
 
@@ -205,5 +214,50 @@ private:
     }
 
     return newEntity;
+  }
+
+  entity::Entity CreateDirectionalLight(math::vec3 color, float intensity) {
+    entity::Entity lightEntity = CreateEntity();
+    
+    // Add light component
+    entity::LightComponent light;
+    light.type = entity::LightType::DIRECTIONAL;
+    light.color = color;
+    light.intensity = intensity;
+    componentManager_->AddComponent(lightEntity, light);
+    
+    return lightEntity;
+  }
+
+  entity::Entity CreatePointLight(math::vec3 color, float intensity, float range) {
+    entity::Entity lightEntity = CreateEntity();
+    
+    // Add light component
+    entity::LightComponent light;
+    light.type = entity::LightType::POINT;
+    light.color = color;
+    light.intensity = intensity;
+    // Set attenuation based on desired range
+    light.constant = 1.0f;
+    light.linear = 4.5f / range;
+    light.quadratic = 75.0f / (range * range);
+    componentManager_->AddComponent(lightEntity, light);
+    
+    return lightEntity;
+  }
+
+  entity::Entity CreateSpotLight(math::vec3 color, float intensity, float range) {
+    entity::Entity lightEntity = CreateEntity();
+    
+    entity::LightComponent light;
+    light.type = entity::LightType::SPOT;
+    light.color = color;
+    light.intensity = intensity;
+    light.constant = 1.0f;
+    light.linear = 4.5f / range;
+    light.quadratic = 75.0f / (range * range);
+    componentManager_->AddComponent(lightEntity, light);
+    
+    return lightEntity;
   }
 };

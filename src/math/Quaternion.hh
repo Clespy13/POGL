@@ -145,4 +145,9 @@ inline quat operator+(const quat &a, const quat &b) {
 
 inline quat operator-(const quat &q) { return quat(-q.w, -q.x, -q.y, -q.z); }
 
+// operator* for scalar multiplication
+inline quat operator*(const quat &q, float scalar) {
+  return quat(q.w * scalar, q.x * scalar, q.y * scalar, q.z * scalar); 
+}
+
 } // namespace math

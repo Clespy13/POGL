@@ -78,20 +78,25 @@ struct IDComponent {
   IDComponent(int customID) : id(customID) {}
 };
 
+enum LightType { DIRECTIONAL, POINT, SPOT };
+
 struct LightComponent {
-  enum Type { DIRECTIONAL, POINT, SPOT } type = POINT;
+  LightType type = POINT;
 
   math::vec3 color{1.0f, 1.0f, 1.0f};
   float intensity = 1.0f;
 
+  // Attenuation factors for point and spot lights
   float constant = 1.0f;
   float linear = 0.09f;
   float quadratic = 0.032f;
 
+  // Spot light cone angles (in degrees)
   float cutOff = 12.5f;
   float outerCutOff = 17.5f;
-};
 
+  bool isDirty = true;
+};
 struct HierarchyComponent {
   Entity parent = UINT32_MAX; // UINT32_MAX means no parent
   std::vector<Entity> children;
@@ -134,21 +139,6 @@ struct TextureComponent {
     isLoaded = true;
     return texture->getID() != 0; // Check if texture loaded successfully
   }
-};
-
-struct ScriptComponent {
-  std::string scriptName;
-  Entity entity;
-
-  ScriptComponent() {}
-  virtual ~ScriptComponent() = default;
-  
-  // Called every frame
-  virtual void Update(float deltaTime) = 0;
-  
-  // Optional lifecycle methods
-  virtual void Start() {}
-  virtual void OnDestroy() {}
 };
 
 } // namespace entity
