@@ -92,7 +92,7 @@ public:
   }
 
   Shader* getShader() const {
-    return a;
+    return shader_;
   }
 
   void registerComponents();
@@ -132,7 +132,6 @@ protected:
 
   FrameBuffer *fbo_;
   Shader *shader_;
-  Shader *a = nullptr;
 
 private:
   void HandleViewportInput();

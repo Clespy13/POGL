@@ -51,7 +51,7 @@ ImGuiLayer::ImGuiLayer() {
 
   registerComponents();
   setupSystems();
-  a = new Shader("assets/shader.vs", "assets/shader.fs");
+  shader_ = new Shader("assets/shader.vs", "assets/shader.fs");
 }
 
 void ImGuiLayer::registerComponents() {
@@ -80,9 +80,6 @@ void ImGuiLayer::setupSystems() {
 
 void ImGuiLayer::OnAttach() {
   auto window = Application::getInstance()->getWindow();
-
-  shader_ = new Shader("assets/shader.vs", "assets/shader.fs");
-  shader_->Use();
 
   FrameBufferSpecifications specs;
   specs.Width = window->getWidth();
@@ -250,7 +247,7 @@ void ImGuiLayer::RenderMainMenuBar() {
           componentManager_->AddComponent(entity, mesh);
 
           entity::MaterialComponent mat = entity::MaterialComponent();
-          mat.shader = a;
+          mat.shader = shader_;
           componentManager_->AddComponent(entity, mat);
 
           transformSystem_->entities.insert(entity);
@@ -269,7 +266,7 @@ void ImGuiLayer::RenderMainMenuBar() {
           componentManager_->AddComponent(entity, mesh);
 
           entity::MaterialComponent mat = entity::MaterialComponent();
-          mat.shader = a; // new Shader("assets/shader.vs", "assets/shader.fs");
+          mat.shader = shader_;
           componentManager_->AddComponent(entity, mat);
 
           transformSystem_->entities.insert(entity);
@@ -288,7 +285,7 @@ void ImGuiLayer::RenderMainMenuBar() {
           componentManager_->AddComponent(entity, mesh);
 
           entity::MaterialComponent mat = entity::MaterialComponent();
-          mat.shader = a; // new Shader("assets/shader.vs", "assets/shader.fs");
+          mat.shader = shader_;
           componentManager_->AddComponent(entity, mat);
 
           transformSystem_->entities.insert(entity);
@@ -307,7 +304,7 @@ void ImGuiLayer::RenderMainMenuBar() {
           componentManager_->AddComponent(entity, mesh);
 
           entity::MaterialComponent mat = entity::MaterialComponent();
-          mat.shader = a; // new Shader("assets/shader.vs", "assets/shader.fs");
+          mat.shader = shader_;
           componentManager_->AddComponent(entity, mat);
 
           transformSystem_->entities.insert(entity);
@@ -316,15 +313,15 @@ void ImGuiLayer::RenderMainMenuBar() {
         ImGui::EndMenu();
       }
       if (ImGui::BeginMenu("Light")) {
-        if (ImGui::MenuItem("Directional Light")) {
-          entity::Entity lightEntity = CreateDirectionalLight(
-              math::vec3(1.0f, 1.0f, 1.0f),
-              1.0f);
-          componentManager_->getComponent<entity::TagComponent>(lightEntity)
-              .tag = GenerateUniqueName("Directional Light");
-          transformSystem_->entities.insert(lightEntity);
-          lightSystem_->entities.insert(lightEntity);
-        }
+        // if (ImGui::MenuItem("Directional Light")) {
+        //   entity::Entity lightEntity = CreateDirectionalLight(
+        //       math::vec3(1.0f, 1.0f, 1.0f),
+        //       1.0f);
+        //   componentManager_->getComponent<entity::TagComponent>(lightEntity)
+        //       .tag = GenerateUniqueName("Directional Light");
+        //   transformSystem_->entities.insert(lightEntity);
+        //   lightSystem_->entities.insert(lightEntity);
+        // }
         if (ImGui::MenuItem("Point Light")) {
           entity::Entity lightEntity = CreatePointLight(
               math::vec3(1.0f, 1.0f, 1.0f),
@@ -615,7 +612,7 @@ void ImGuiLayer::RenderInspectorPanel() {
               selectedEntity_, entity::MeshComponent(Renderer::DrawCube(1)));
 
           entity::MaterialComponent mat = entity::MaterialComponent();
-          mat.shader = a;
+          mat.shader = shader_;
           componentManager_->AddComponent(selectedEntity_, mat);
 
           renderSystem_->entities.insert(selectedEntity_);
@@ -675,12 +672,12 @@ void ImGuiLayer::RenderProjectPanel() {
 
         entity::MaterialComponent mat =
             std::get<entity::MaterialComponent>(data);
-        mat.shader = a;
+        mat.shader = shader_;
         componentManager_->AddComponent(entity, mat);
-        a->Use();
+        shader_->Use();
 
         // FIXME TEMPORARY
-        unsigned int viewPos = glGetUniformLocation(a->getID(), "viewPos");
+        unsigned int viewPos = glGetUniformLocation(shader_->getID(), "viewPos");
         glUniformMatrix3fv(viewPos, 1, GL_FALSE,
                            math::ptr(camera_->getPosition()));
 
@@ -708,10 +705,6 @@ void ImGuiLayer::RenderStatsPanel() {
   });
 
   ImGuiIO &io = ImGui::GetIO();
-  // cacluclate FPS glfw
-  ImGui::Text("OPENGL FPS: %.1f (%.3f ms)",
-              glfwGetTime() > 0.0f ? 1.0f / glfwGetTime() : 0.0f,
-              glfwGetTime() * 1000.0f);
   ImGui::Text("FPS: %.1f (%.3f ms)", io.Framerate, 1000.0f / io.Framerate);
   ImGui::Text("Objects: %d", entityManager_->getLivingEntityCount());
   ImGui::Text("Vertices: %d", i);
