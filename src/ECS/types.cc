@@ -1,7 +1,7 @@
 #include "types.hh"
 
 entity::EntityComponents
-entity::ComponentManager::getComponents(Entity entity) {
+entity::ComponentManager::getComponents(const Entity& entity) {
   EntityComponents components;
 
   if (HasComponent<entity::TransformComponent>(entity)) {
@@ -34,6 +34,10 @@ entity::ComponentManager::getComponents(Entity entity) {
 
   if (HasComponent<entity::HierarchyComponent>(entity)) {
     components.hierarchy = getComponent<entity::HierarchyComponent>(entity);
+  }
+
+  if (HasComponent<entity::TextureComponent>(entity)) {
+    components.texture = getComponent<entity::TextureComponent>(entity);
   }
 
   return components;

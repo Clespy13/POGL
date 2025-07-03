@@ -54,7 +54,29 @@ public:
     livingEntityCount_--;
   }
 
+  void Clear() {
+    while (!availableEntities_.empty()) {
+      availableEntities_.pop();
+    }
+    livingEntityCount_ = 0;
+    for (Entity entity = 1; entity < MAX_ENTITIES; entity++) {
+      availableEntities_.push(entity);
+    }
+  }
+
   std::uint32_t getLivingEntityCount() { return livingEntityCount_; }
+
+  std::vector<Entity> getAllEntities() {
+    std::vector<Entity> entities;
+    for (Entity entity = 1; entity < MAX_ENTITIES; entity++) {
+      if (availableEntities_.empty() ||(
+          std::find(entities.begin(), entities.end(), entity) ==
+              entities.end() && entities.size() < livingEntityCount_)) {
+        entities.push_back(entity);
+      }
+    }
+    return entities;
+  }
 
 private:
   std::queue<Entity> availableEntities_;
@@ -142,6 +164,7 @@ struct EntityComponents {
   std::optional<entity::TagComponent> tag;
   std::optional<entity::LightComponent> light;
   std::optional<entity::HierarchyComponent> hierarchy;
+  std::optional<entity::TextureComponent> texture;
 };
 
 class ComponentManager {
@@ -170,7 +193,7 @@ public:
     return getComponentArray<T>()->GetData(entity);
   }
 
-  EntityComponents getComponents(Entity entity);
+  EntityComponents getComponents(const Entity& entity);
 
   template <typename T> bool HasComponent(Entity entity) {
     return getComponentArray<T>()->HasComponent(entity);
@@ -181,6 +204,10 @@ public:
       auto const &component = pair.second;
       component->EntityDestroyed(entity);
     }
+  }
+
+  void Clear() {
+    componentArrays_.clear();
   }
 
 private:

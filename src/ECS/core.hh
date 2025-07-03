@@ -198,6 +198,28 @@ private:
 
       unsigned int alphaLoc = glGetUniformLocation(shaderID, "material.alpha");
       glUniform1f(alphaLoc, material.alpha);
+
+      bool hasTexture = false;
+      if (componentManager_->HasComponent<TextureComponent>(entity)) {
+        auto &texture = componentManager_->getComponent<TextureComponent>(entity);
+        
+        if (texture.isLoaded && texture.texture->getID() != 0) {
+          texture.texture->Bind(0); // Bind to texture unit 0
+          
+          unsigned int textureLoc = glGetUniformLocation(shaderID, "material.diffuseTexture");
+          glUniform1i(textureLoc, 0); // Tell shader to use texture unit 0
+          
+          unsigned int hasTextureLoc = glGetUniformLocation(shaderID, "material.hasTexture");
+          glUniform1i(hasTextureLoc, 1);
+          
+          hasTexture = true;
+        }
+      }
+      
+      if (!hasTexture) {
+        unsigned int hasTextureLoc = glGetUniformLocation(shaderID, "material.hasTexture");
+        glUniform1i(hasTextureLoc, 0);
+      }
     }
 
     if (mesh.vao) {
@@ -206,6 +228,7 @@ private:
       glDrawArrays(GL_TRIANGLES, 0, mesh.vertices.size());
     }
   }
+
   void UpdateMeshGPUData(MeshComponent &mesh) {
     if (!mesh.vao)
       mesh.vao = new VertexArray();
@@ -236,5 +259,32 @@ private:
     mesh.vao->Unbind();
   }
 };
+
+// Script system to handle scripts attached to entities MAYBE NOT NOW
+// class ScriptSystem : public System {
+// public:
+//   ScriptSystem(ComponentManager *cm) : componentManager_(cm) {}
+
+//   void Start() {
+//     for (auto const &entity : entities) {
+//       if (componentManager_->HasComponent<ScriptComponent>(entity)) {
+//         auto &script = componentManager_->getComponent<ScriptComponent>(entity);
+//         script.Start();
+//       }
+//     }
+//   }
+
+//   void Update(float, Camera*) override {
+//     for (auto const &entity : entities) {
+//       if (componentManager_->HasComponent<ScriptComponent>(entity)) {
+//         auto &script = componentManager_->getComponent<ScriptComponent>(entity);
+//         script.Update(entity, componentManager_);
+//       }
+//     }
+//   }
+
+// private:
+//   ComponentManager *componentManager_;
+// };
 
 } // namespace entity

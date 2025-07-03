@@ -15,6 +15,7 @@
 #include "Renderer/Shader.hh"
 #include "math/Math.hh"
 #include "math/Vector.hh"
+#include "SceneManager.hh"
 #include <algorithm>
 
 #include <imgui.h>
@@ -23,7 +24,6 @@
 #include <iostream>
 #include <iterator>
 
-Shader *a = nullptr;
 
 ImGuiLayer::ImGuiLayer() {
   ImGui::CreateContext();
@@ -31,8 +31,6 @@ ImGuiLayer::ImGuiLayer() {
   io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
   io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
   io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
-
-  // SetupUnityStyle();
 
   ImGui_ImplGlfw_InitForOpenGL(Application::getInstance()->getNativeWindow(),
                                true);
@@ -43,14 +41,13 @@ ImGuiLayer::ImGuiLayer() {
   operationType_ = ImGuizmo::TRANSLATE;
   isPlayMode_ = false;
   showStats_ = true;
-  showConsole_ = true;
   showInspector_ = true;
   showHierarchy_ = true;
   showProject_ = true;
 
-  entityManager_ = std::make_unique<entity::EntityManager>();
-  componentManager_ = std::make_unique<entity::ComponentManager>();
-  systemManager_ = std::make_unique<entity::SystemManager>();
+  entityManager_ = std::make_shared<entity::EntityManager>();
+  componentManager_ = std::make_shared<entity::ComponentManager>();
+  systemManager_ = std::make_shared<entity::SystemManager>();
 
   registerComponents();
   setupSystems();
@@ -66,6 +63,7 @@ void ImGuiLayer::registerComponents() {
   componentManager_->RegisterComponent<entity::TagComponent>();
   componentManager_->RegisterComponent<entity::LightComponent>();
   componentManager_->RegisterComponent<entity::HierarchyComponent>();
+  componentManager_->RegisterComponent<entity::TextureComponent>();
 }
 
 void ImGuiLayer::setupSystems() {
@@ -134,14 +132,6 @@ void ImGuiLayer::OnUpdate() {
   glUniformMatrix4fv(projectionLoc, 1, GL_FALSE,
                      math::ptr(camera_->getProjectionMatrix()));
 
-  // unsigned int lightDir =
-  //     glGetUniformLocation(shader_->getID(), "lightDirection");
-  // glUniform3f(lightDir, -1, -1, -1);
-
-  // unsigned int lightColor =
-  //     glGetUniformLocation(shader_->getID(), "lightColor");
-  // glUniform3f(lightColor, 1, 1, 1);
-
   // Render objects
   systemManager_->UpdateAllSystems(1.0f, camera_);
 
@@ -204,39 +194,36 @@ void ImGuiLayer::OnImGuiRender() {
     RenderInspectorPanel();
   if (showProject_)
     RenderProjectPanel();
-  // if (showConsole_)
-  //   RenderConsolePanel();
   if (showStats_)
     RenderStatsPanel();
 
   RenderSceneViewport();
-  // RenderGameViewport();
+  //RenderGameViewport();
 }
 
 void ImGuiLayer::RenderMainMenuBar() {
   if (ImGui::BeginMainMenuBar()) {
     if (ImGui::BeginMenu("File")) {
-      if (ImGui::MenuItem("New Scene", "Ctrl+N")) { /* TODO: Implement */
+      if (ImGui::MenuItem("New Scene", "Ctrl+N")) {
+        SceneManager::NewScene(this);
       }
-      if (ImGui::MenuItem("Open Scene", "Ctrl+O")) { /* TODO: Implement */
+      if (ImGui::MenuItem("Open Scene", "Ctrl+O")) {
+        IGFD::FileDialogConfig config;
+        config.path = ".";
+        ImGuiFileDialog::Instance()->OpenDialog(
+            "OpenScene", "Open Scene", ".pogl", config);
       }
-      if (ImGui::MenuItem("Save Scene", "Ctrl+S")) { /* TODO: Implement */
+      if (ImGui::MenuItem("Save Scene", "Ctrl+S")) { 
+        IGFD::FileDialogConfig config;
+        config.path = ".";
+        ImGuiFileDialog::Instance()->OpenDialog(
+            "SaveScene", "Save Scene", ".pogl", config);
       }
+        //SceneManager::SaveScene("assets/scene.pogl", this);
       ImGui::Separator();
       if (ImGui::MenuItem("Exit", "Alt+F4")) {
         glfwSetWindowShouldClose(Application::getInstance()->getNativeWindow(),
                                  true);
-      }
-      ImGui::EndMenu();
-    }
-
-    if (ImGui::BeginMenu("Edit")) {
-      if (ImGui::MenuItem("Undo", "Ctrl+Z")) { /* TODO: Implement */
-      }
-      if (ImGui::MenuItem("Redo", "Ctrl+Y")) { /* TODO: Implement */
-      }
-      ImGui::Separator();
-      if (ImGui::MenuItem("Select All", "Ctrl+A")) { /* TODO: Implement */
       }
       ImGui::EndMenu();
     }
@@ -341,31 +328,32 @@ void ImGuiLayer::RenderMainMenuBar() {
       ImGui::MenuItem("Hierarchy", nullptr, &showHierarchy_);
       ImGui::MenuItem("Inspector", nullptr, &showInspector_);
       ImGui::MenuItem("Project", nullptr, &showProject_);
-      ImGui::MenuItem("Console", nullptr, &showConsole_);
       ImGui::MenuItem("Stats", nullptr, &showStats_);
       ImGui::EndMenu();
     }
 
-    // Play controls in the center
-    ImVec2 menuSize = ImGui::GetWindowSize();
-    float playButtonWidth = 120.0f;
-    ImGui::SetCursorPosX((menuSize.x - playButtonWidth) * 0.5f);
-
-    ImGui::PushStyleColor(ImGuiCol_Button,
-                          isPlayMode_ ? ImVec4(0.2f, 0.7f, 0.2f, 1.0f)
-                                      : ImVec4(0.3f, 0.3f, 0.3f, 1.0f));
-
-    if (ImGui::Button(isPlayMode_ ? "Stop" : "Play", ImVec2(50, 0))) {
-      isPlayMode_ = !isPlayMode_;
-    }
-    ImGui::PopStyleColor();
-
-    ImGui::SameLine();
-    if (ImGui::Button("Pause", ImVec2(50, 0))) {
-      // TODO: Implement pause
-    }
-
     ImGui::EndMainMenuBar();
+  }
+
+  if (ImGuiFileDialog::Instance()->Display("SaveScene")) {
+    if (ImGuiFileDialog::Instance()->IsOk()) {
+      std::string filePath =
+          ImGuiFileDialog::Instance()->GetFilePathName();
+      SceneManager::SaveScene(filePath, this);
+      ImGuiFileDialog::Instance()->Close();
+    } else {
+      ImGuiFileDialog::Instance()->Close();
+    }
+  }
+  if (ImGuiFileDialog::Instance()->Display("OpenScene")) {
+    if (ImGuiFileDialog::Instance()->IsOk()) {
+      std::string filePath =
+          ImGuiFileDialog::Instance()->GetFilePathName();
+      SceneManager::LoadScene(filePath, this);
+      ImGuiFileDialog::Instance()->Close();
+    } else {
+      ImGuiFileDialog::Instance()->Close();
+    }
   }
 }
 
@@ -396,69 +384,8 @@ void ImGuiLayer::SetupDockspace() {
   ImGui::End();
 }
 
-// void ImGuiLayer::RenderHierarchyPanel() {
-//   ImGui::Begin("Hierarchy", &showHierarchy_);
-//
-//   // Search bar
-//   static char searchBuffer[256] = "";
-//   ImGui::SetNextItemWidth(-1);
-//   ImGui::InputTextWithHint("##search", "Search...", searchBuffer,
-//                            sizeof(searchBuffer));
-//
-//   ImGui::Separator();
-//
-//   if (ImGui::TreeNodeEx("Scene", ImGuiTreeNodeFlags_DefaultOpen |
-//                                      ImGuiTreeNodeFlags_FramePadding)) {
-//     auto system = systemManager_->GetSystem<entity::TransformSystem>();
-//     for (auto entity : system->entities) {
-//       ImGuiTreeNodeFlags nodeFlags =
-//           ImGuiTreeNodeFlags_Leaf | ImGuiTreeNodeFlags_FramePadding;
-//
-//       if (selectedEntity_ == entity) {
-//         nodeFlags |= ImGuiTreeNodeFlags_Selected;
-//       }
-//
-//       auto tag =
-//       componentManager_->getComponent<entity::TagComponent>(entity); bool
-//       nodeOpen = ImGui::TreeNodeEx(tag.tag.c_str(), nodeFlags);
-//
-//       if (ImGui::IsItemClicked()) {
-//         selectedEntity_ = entity;
-//       }
-//
-//       if (ImGui::BeginPopupContextItem("##Item")) {
-//         if (ImGui::MenuItem("Delete")) {
-//           if (selectedEntity_ == entity)
-//             selectedEntity_ = -1;
-//           DeleteEntity(entity);
-//         }
-//         if (ImGui::MenuItem("Duplicate")) {
-//           auto ent = duplicateEntity(selectedEntity_);
-//           transformSystem_->entities.insert(ent);
-//           renderSystem_->entities.insert(ent);
-//         }
-//         ImGui::EndPopup();
-//       }
-//
-//       if (nodeOpen) {
-//         ImGui::TreePop();
-//       }
-//     }
-//     ImGui::TreePop();
-//   }
-//
-//   ImGui::End();
-// }
-
 void ImGuiLayer::RenderHierarchyPanel() {
   ImGui::Begin("Hierarchy", &showHierarchy_);
-
-  // Search bar
-  static char searchBuffer[256] = "";
-  ImGui::SetNextItemWidth(-1);
-  ImGui::InputTextWithHint("##search", "Search...", searchBuffer,
-                           sizeof(searchBuffer));
-  ImGui::Separator();
 
   if (ImGui::TreeNodeEx("Scene", ImGuiTreeNodeFlags_DefaultOpen |
                                      ImGuiTreeNodeFlags_FramePadding)) {
@@ -542,6 +469,14 @@ void ImGuiLayer::RenderInspectorPanel() {
       }
     }
 
+    if (componentManager_->HasComponent<entity::MeshComponent>(selectedEntity_) &&
+        ImGui::CollapsingHeader("Mesh", ImGuiTreeNodeFlags_DefaultOpen)) {
+      auto &mesh =
+          componentManager_->getComponent<entity::MeshComponent>(selectedEntity_);
+
+      ImGui::Text("Vertices: %zu", mesh.vertices.size());
+    }
+
     if (componentManager_->HasComponent<entity::MaterialComponent>(selectedEntity_) && ImGui::CollapsingHeader("Material", ImGuiTreeNodeFlags_DefaultOpen)) {
       auto &material =
           componentManager_->getComponent<entity::MaterialComponent>(
@@ -564,19 +499,71 @@ void ImGuiLayer::RenderInspectorPanel() {
       ImGui::DragFloat("Alpha", &alpha, 0.1f, 0, 1);
     }
 
+    if (componentManager_->HasComponent<entity::TextureComponent>(selectedEntity_) && ImGui::CollapsingHeader("Texture", ImGuiTreeNodeFlags_DefaultOpen)) {
+      auto &texture =
+          componentManager_->getComponent<entity::TextureComponent>(
+              selectedEntity_);
+
+      if (texture.texture) {
+        ImGui::Text("Texture: %s", texture.filePath.stem().c_str());
+        ImGui::SameLine();
+        ImGui::Image(texture.texture->getID(),
+                     ImVec2(25, 25));
+      } else {
+        ImGui::Text("No texture loaded");
+      }
+
+      if (ImGui::Button("Load Texture")) {
+        IGFD::FileDialogConfig config;
+        config.path = ".";
+        ImGuiFileDialog::Instance()->OpenDialog("ChooseTextureDlgKey",
+                                                "Choose Texture", ".png,.jpg",
+                                                config);
+      }
+
+      if (ImGuiFileDialog::Instance()->Display("ChooseTextureDlgKey")) {
+        if (ImGuiFileDialog::Instance()->IsOk()) {
+          std::string filePathName =
+              ImGuiFileDialog::Instance()->GetFilePathName();
+          try {
+            texture.LoadTexture(filePathName.c_str());
+          } catch (std::runtime_error &e) {
+            ImGui::Text("Error: %s", e.what());
+          }
+        }
+        ImGuiFileDialog::Instance()->Close();
+      }
+    }
+
     ImGui::Separator();
     if (ImGui::Button("Add Component", ImVec2(-1, 0))) {
       ImGui::OpenPopup("AddComponentPopup");
     }
 
     if (ImGui::BeginPopup("AddComponentPopup")) {
-      if (ImGui::MenuItem("Mesh Filter")) { /* TODO */
+      if (ImGui::MenuItem("Mesh")) {
+        if (componentManager_->HasComponent<entity::MeshComponent>(selectedEntity_)) {
+          ImGui::Text("Mesh component already exists");
+        } 
+        else {  
+          componentManager_->AddComponent(selectedEntity_, entity::RenderableComponent());
+          componentManager_->AddComponent(
+              selectedEntity_, entity::MeshComponent(Renderer::DrawCube(1)));
+
+          entity::MaterialComponent mat = entity::MaterialComponent();
+          mat.shader = a;
+          componentManager_->AddComponent(selectedEntity_, mat);
+
+          renderSystem_->entities.insert(selectedEntity_);
+        }
       }
-      if (ImGui::MenuItem("Collider")) { /* TODO */
-      }
-      if (ImGui::MenuItem("Rigidbody")) { /* TODO */
-      }
-      if (ImGui::MenuItem("Script")) { /* TODO */
+      if (ImGui::MenuItem("Texture")) {
+        if (componentManager_->HasComponent<entity::TextureComponent>(selectedEntity_)) {
+          ImGui::Text("Texture component already exists");
+        } else {
+          componentManager_->AddComponent(selectedEntity_,
+                                          entity::TextureComponent());
+        }
       }
       ImGui::EndPopup();
     }
@@ -636,57 +623,22 @@ void ImGuiLayer::RenderProjectPanel() {
   ImGui::End();
 }
 
-// void ImGuiLayer::RenderConsolePanel() {
-//   ImGui::Begin("Console", &showConsole_);
-//
-//   // Console toolbar
-//   if (ImGui::Button("Clear")) {
-//     consoleMessages_.clear();
-//   }
-//   ImGui::SameLine();
-//
-//   static bool showInfo = true, showWarnings = true, showErrors = true;
-//   ImGui::Checkbox("Info", &showInfo);
-//   ImGui::SameLine();
-//   ImGui::Checkbox("Warnings", &showWarnings);
-//   ImGui::SameLine();
-//   ImGui::Checkbox("Errors", &showErrors);
-//
-//   ImGui::Separator();
-//
-//   // Console messages
-//   ImGui::BeginChild("ConsoleMessages");
-//   for (const auto &msg : consoleMessages_) {
-//     ImVec4 color = ImVec4(1, 1, 1, 1);
-//     switch (msg.type) {
-//     case ConsoleMessageType::Warning:
-//       color = ImVec4(1, 1, 0, 1);
-//       break;
-//     case ConsoleMessageType::Error:
-//       color = ImVec4(1, 0, 0, 1);
-//       break;
-//     }
-//
-//     ImGui::PushStyleColor(ImGuiCol_Text, color);
-//     ImGui::TextWrapped("%s", msg.message.c_str());
-//     ImGui::PopStyleColor();
-//   }
-//   ImGui::EndChild();
-//
-//   ImGui::End();
-// }
-
 void ImGuiLayer::RenderStatsPanel() {
   ImGui::Begin("Stats", &showStats_);
 
   int i = 0;
   auto ents = renderSystem_->entities;
   std::for_each(ents.begin(), ents.end(), [&](entity::Entity ent) {
-    i += componentManager_->getComponent<entity::MeshComponent>(ent)
-             .vertices.size();
+    if (componentManager_->HasComponent<entity::MeshComponent>(ent))
+      i += componentManager_->getComponent<entity::MeshComponent>(ent)
+              .vertices.size();
   });
 
   ImGuiIO &io = ImGui::GetIO();
+  // cacluclate FPS glfw
+  ImGui::Text("OPENGL FPS: %.1f (%.3f ms)",
+              glfwGetTime() > 0.0f ? 1.0f / glfwGetTime() : 0.0f,
+              glfwGetTime() * 1000.0f);
   ImGui::Text("FPS: %.1f (%.3f ms)", io.Framerate, 1000.0f / io.Framerate);
   ImGui::Text("Objects: %d", entityManager_->getLivingEntityCount());
   ImGui::Text("Vertices: %d", i);
@@ -727,16 +679,16 @@ void ImGuiLayer::RenderSceneViewport() {
   ImGui::PopStyleVar();
 }
 
-// void ImGuiLayer::RenderGameViewport() {
-//   ImGui::Begin("Game");
-//
-//   ImVec2 gameViewportSize = ImGui::GetContentRegionAvail();
-//   auto textureID = fbo_->GetColorTextureID();
-//   ImGui::Image((ImTextureID)textureID, gameViewportSize, ImVec2(0, 1),
-//                ImVec2(1, 0));
-//
-//   ImGui::End();
-// }
+void ImGuiLayer::RenderGameViewport() {
+  ImGui::Begin("Game");
+
+  ImVec2 gameViewportSize = ImGui::GetContentRegionAvail();
+  auto textureID = fbo_->GetColorTextureID();
+  ImGui::Image((ImTextureID)textureID, gameViewportSize, ImVec2(0, 1),
+               ImVec2(1, 0));
+
+  ImGui::End();
+}
 
 void ImGuiLayer::RenderGizmos() {
   if (!selectedEntity_)

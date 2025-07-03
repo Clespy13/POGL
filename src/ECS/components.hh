@@ -6,9 +6,12 @@
 #include "math/Matrix.hh"
 #include "math/Quaternion.hh"
 #include "math/Vector.hh"
+#include "Renderer/Texture.hh"
 
+#include <string>
 #include <algorithm>
 #include <vector>
+#include <iostream>
 
 namespace entity {
 struct TransformComponent {
@@ -99,6 +102,53 @@ struct HierarchyComponent {
     children.erase(std::remove(children.begin(), children.end(), child),
                    children.end());
   }
+};
+
+struct TextureComponent {
+  fs::path filePath;
+  Texture* texture = nullptr;
+  bool isLoaded = false;
+  
+  int wrapS = GL_REPEAT;       // GL_REPEAT, GL_MIRRORED_REPEAT, GL_CLAMP_TO_EDGE, GL_CLAMP_TO_BORDER
+  int wrapT = GL_REPEAT;
+  int minFilter = GL_LINEAR; // GL_NEAREST, GL_LINEAR, GL_LINEAR_MIPMAP_LINEAR.
+  int magFilter = GL_LINEAR;   // GL_NEAREST, GL_LINEAR
+  
+  TextureComponent() : filePath(""), texture(nullptr), isLoaded(false) {};
+  TextureComponent(const std::string &path) : filePath(path) {
+    texture = new Texture(path, wrapS, wrapT, minFilter, magFilter); isLoaded = true;
+  }
+
+  bool LoadTexture(std::string path = "") {
+    if (texture)
+      delete texture;
+    
+    filePath = path;
+
+    if (filePath.empty()) {
+      std::cerr << "Error: No file path provided for texture." << std::endl;
+      return false;
+    }
+
+    texture = new Texture(filePath, wrapS, wrapT, minFilter, magFilter);
+    isLoaded = true;
+    return texture->getID() != 0; // Check if texture loaded successfully
+  }
+};
+
+struct ScriptComponent {
+  std::string scriptName;
+  Entity entity;
+
+  ScriptComponent() {}
+  virtual ~ScriptComponent() = default;
+  
+  // Called every frame
+  virtual void Update(float deltaTime) = 0;
+  
+  // Optional lifecycle methods
+  virtual void Start() {}
+  virtual void OnDestroy() {}
 };
 
 } // namespace entity

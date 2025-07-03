@@ -11,6 +11,22 @@ public:
 
   void OnUpdate();
 
+  void Reset() {
+    fov_ = 45.0f;
+    yaw_ = 0.0f;
+    pitch_ = 0.0f;
+    near_ = 0.1f;
+    far_ = 1000.0f;
+    distance_ = 10.0f;
+    first_mouse_ = true;
+    pos_ = {0, 0, 0};
+    focalPoint_ = {0.0f, 0.0f, 0.0f};
+    projectionMatrix_ = math::mat4(1.0f);
+    viewMatrix_ = math::mat4(1.0f);
+    UpdateProjection();
+    UpdateView();
+  }
+
   inline float getDistance() const { return distance_; }
   inline void setDistance(float distance) { distance_ = distance; }
 
@@ -63,9 +79,6 @@ private:
 
   math::vec3 pos_ = {0, 0, 0};
   math::vec3 focalPoint_ = {0.0f, 0.0f, 0.0f};
-
-  // math::vec3 front_ = {0, 0, -1.0f};
-  // math::vec3 up_ = {0, 1.0f, 0};
 
   math::mat4 projectionMatrix_ = math::mat4(1.0f);
   math::mat4 viewMatrix_ = math::mat4(1.0f);

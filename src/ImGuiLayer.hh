@@ -8,6 +8,7 @@
 #include "Renderer/FrameBuffer.hh"
 #include "Renderer/Renderer.hh"
 #include "Renderer/Shader.hh"
+#include "SceneManager.hh"
 
 #include <memory>
 #include <string>
@@ -24,7 +25,7 @@ public:
   static void Begin();
   static void End();
 
-  inline Camera *getMainCamera() { return camera_; }
+  inline Camera *getMainCamera() const { return camera_; }
 
   inline std::string GenerateUniqueName(const std::string name) {
     std::string res = name;
@@ -63,10 +64,35 @@ public:
   static void ScrollCallback(GLFWwindow *window, double xoffset,
                              double yoffset);
 
-private:
+
+  entity::EntityManager& getEntityManager() const {
+    return *entityManager_;
+  }
+
+  entity::ComponentManager* getComponentManager() const {
+    return componentManager_.get();
+  }
+
+  entity::SystemManager& getSystemManager() const {
+    return *systemManager_;
+  }
+
+  entity::TransformSystem& getTransformSystem() const {
+    return *transformSystem_;
+  }
+
+  entity::RenderSystem& getRenderSystem() const {
+    return *renderSystem_;
+  }
+
+  Shader* getShader() const {
+    return a;
+  }
+
   void registerComponents();
   void setupSystems();
 
+private:
   void RenderEntityNode(entity::Entity entity, int depth);
   void SetEntityParent(entity::Entity child, entity::Entity newParent);
   bool IsEntityChildOf(entity::Entity potential_child,
@@ -75,10 +101,10 @@ private:
   void MarkChildrenDirty(entity::Entity entity);
   math::mat4 GetLocalMatrix(entity::Entity entity);
 
-private:
-  std::unique_ptr<entity::EntityManager> entityManager_;
-  std::unique_ptr<entity::ComponentManager> componentManager_;
-  std::unique_ptr<entity::SystemManager> systemManager_;
+protected:
+  std::shared_ptr<entity::EntityManager> entityManager_;
+  std::shared_ptr<entity::ComponentManager> componentManager_;
+  std::shared_ptr<entity::SystemManager> systemManager_;
 
   std::shared_ptr<entity::TransformSystem> transformSystem_;
   std::shared_ptr<entity::RenderSystem> renderSystem_;
@@ -97,6 +123,7 @@ private:
 
   FrameBuffer *fbo_;
   Shader *shader_;
+  Shader *a = nullptr;
 
 private:
   void HandleViewportInput();
@@ -105,10 +132,9 @@ private:
   void RenderHierarchyPanel();
   void RenderInspectorPanel();
   void RenderProjectPanel();
-  // void RenderConsolePanel();
   void RenderStatsPanel();
   void RenderSceneViewport();
-  // void RenderGameViewport();
+  void RenderGameViewport();
   void RenderGizmos();
   void RenderViewportControls();
 
@@ -122,7 +148,6 @@ private:
 private:
   bool isPlayMode_ = false;
   bool showStats_ = true;
-  bool showConsole_ = true;
   bool showInspector_ = true;
   bool showHierarchy_ = true;
   bool showProject_ = true;
@@ -144,7 +169,12 @@ private:
                                       sourceComponents.renderable.value());
 
     if (sourceComponents.mesh.has_value()) {
-      auto meshCopy = sourceComponents.mesh.value();
+      entity::MeshComponent meshCopy = sourceComponents.mesh.value();
+      meshCopy.vertices.clear();
+      meshCopy.vertices.reserve(sourceComponents.mesh->vertices.size());
+      for (const auto &vertex : sourceComponents.mesh->vertices) {
+        meshCopy.vertices.push_back(vertex);
+      }
       meshCopy.vao = nullptr;
       meshCopy.vbo = nullptr;
       meshCopy.isDirty = true;

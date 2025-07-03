@@ -69,7 +69,7 @@ void Camera::MouseRotate(const math::vec2 &delta) {
 
 void Camera::MouseZoom(float delta) {
   float zoomSensitivity = 0.001f;
-  distance_ -= delta * ZoomSpeed();
+  distance_ -= delta;
   if (distance_ < 1.0f) {
     focalPoint_ += getForwardDirection() * zoomSensitivity;
     distance_ = 1.0f;
